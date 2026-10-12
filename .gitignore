@@ -440,3 +440,8 @@ FodyWeavers.xsd
 
 # Local file storage written by the dev server (uploads/attachments) — not source, never commit
 /MV.PresentationLayer/storage
+
+# Database dumps never go into git (a full dump was committed 2026-06-21 and removed 2026-10-12)
+dump-*.sql
+*.dump
+*.backup
