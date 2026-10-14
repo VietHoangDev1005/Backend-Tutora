@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
 using Microsoft.Extensions.Options;
@@ -8,8 +6,8 @@ using MV.DomainLayer.Configuration;
 namespace MV.PresentationLayer.Authorization;
 
 /// <summary>
-/// Chặn mọi request không mang đúng khoá AgentRead:ApiKey trong header X-API-Key. Khoá chưa
-/// cấu hình thì luôn trả 401 — để trống không bao giờ có nghĩa là mở cửa.
+/// Chặn mọi request không mang một khoá agent hợp lệ (AgentRead) trong header X-API-Key. Khoá khớp
+/// thì tên người dùng của khoá được gắn vào request (<see cref="AgentIdentity"/>) để ghi log.
 /// </summary>
 [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method)]
 public sealed class RequireAgentApiKeyAttribute : Attribute, IAsyncAuthorizationFilter
@@ -18,25 +16,37 @@ public sealed class RequireAgentApiKeyAttribute : Attribute, IAsyncAuthorization
 
     public Task OnAuthorizationAsync(AuthorizationFilterContext context)
     {
-        var services = context.HttpContext.RequestServices;
-        var expected = services.GetRequiredService<IOptions<AgentReadSettings>>().Value.ApiKey;
-
-        if (string.IsNullOrEmpty(expected))
-        {
-            services.GetRequiredService<ILogger<RequireAgentApiKeyAttribute>>()
-                .LogWarning("AgentRead:ApiKey chưa cấu hình — từ chối request agent.");
+        if (!AgentIdentity.TryAuthenticate(context.HttpContext))
             context.Result = new UnauthorizedResult();
-            return Task.CompletedTask;
-        }
-
-        if (!context.HttpContext.Request.Headers.TryGetValue(HeaderName, out var provided)
-            || !KeysMatch(provided.ToString(), expected))
-            context.Result = new UnauthorizedResult();
-
         return Task.CompletedTask;
     }
+}
 
-    // So sánh thời gian hằng: không để lộ độ dài phần khớp qua thời gian phản hồi.
-    internal static bool KeysMatch(string provided, string expected) =>
-        CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(provided), Encoding.UTF8.GetBytes(expected));
+/// <summary>Xác thực khoá agent dùng chung cho API REST và endpoint MCP.</summary>
+public static class AgentIdentity
+{
+    private const string ItemKey = "AgentRead.Name";
+
+    /// <summary>Tên người dùng của khoá agent đã xác thực trong request này (null nếu chưa).</summary>
+    public static string? NameOf(HttpContext? http) => http?.Items[ItemKey] as string;
+
+    public static bool TryAuthenticate(HttpContext http)
+    {
+        var services = http.RequestServices;
+        var settings = services.GetRequiredService<IOptions<AgentReadSettings>>().Value;
+
+        if (!settings.HasAnyKey)
+        {
+            services.GetRequiredService<ILogger<RequireAgentApiKeyAttribute>>()
+                .LogWarning("AgentRead chưa cấu hình khoá nào — từ chối request agent.");
+            return false;
+        }
+
+        http.Request.Headers.TryGetValue(RequireAgentApiKeyAttribute.HeaderName, out var provided);
+        var name = settings.ResolveKeyName(provided.ToString());
+        if (name == null) return false;
+
+        http.Items[ItemKey] = name;
+        return true;
+    }
 }
