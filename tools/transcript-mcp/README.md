@@ -47,6 +47,8 @@ claude mcp add --transport http toptutor https://api.toptutor.ai/mcp --scope use
 
 Kiểm tra: `claude mcp list` phải thấy `toptutor: ✔ Connected`.
 
+Hướng dẫn gửi cho đồng đội (tiếng Anh, kèm bước kiểm tra khoá bằng mã băm): [teammate-setup.md](teammate-setup.md).
+
 ## Kết nối qua stdio (`server.py`)
 
 ```bash
