@@ -57,6 +57,7 @@ builder.Services.Configure<GoogleSettings>(builder.Configuration.GetSection(Goog
 builder.Services.Configure<AgoraSettings>(builder.Configuration.GetSection(AgoraSettings.SectionName));
 builder.Services.Configure<AgoraRecordingSettings>(builder.Configuration.GetSection(AgoraRecordingSettings.SectionName));
 builder.Services.Configure<AppRecordingStorageSettings>(builder.Configuration.GetSection(AppRecordingStorageSettings.SectionName));
+builder.Services.Configure<AgentReadSettings>(builder.Configuration.GetSection(AgentReadSettings.SectionName));
 builder.Services.Configure<ZaloMiniAppSettings>(builder.Configuration.GetSection(ZaloMiniAppSettings.SectionName));
 builder.Services.Configure<AppReviewSettings>(builder.Configuration.GetSection(AppReviewSettings.SectionName));
 builder.Services.Configure<AgoraNotificationSettings>(builder.Configuration.GetSection(AgoraNotificationSettings.SectionName));
@@ -424,6 +425,9 @@ builder.Services.AddScoped<IRecordingRelayService, RecordingRelayService>();
 // trạng thái nào ngoài cấu hình bucket; service theo request như mọi service khác.
 builder.Services.AddSingleton<IAppRecordingStorage, AppRecordingStorage>();
 builder.Services.AddScoped<IAppRecordingService, AppRecordingService>();
+// Agent (MCP local) chỉ được đọc transcript: cùng instance kho nhưng qua interface hẹp.
+builder.Services.AddSingleton<IRecorderTranscriptReader>(sp => (AppRecordingStorage)sp.GetRequiredService<IAppRecordingStorage>());
+builder.Services.AddScoped<IAgentReadService, AgentReadService>();
 builder.Services.AddScoped<IRecorderService, RecorderService>();
 builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();

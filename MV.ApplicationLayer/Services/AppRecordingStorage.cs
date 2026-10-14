@@ -13,7 +13,8 @@ namespace MV.ApplicationLayer.Services;
 /// cấu hình ở section AppRecordingStorage. Luồng này KHÔNG dùng Agora: không
 /// kênh RTC, không Cloud Recording, không dùng chung kho hay khoá với Agora.
 /// </summary>
-public class AppRecordingStorage(IOptions<AppRecordingStorageSettings> settings) : IAppRecordingStorage
+public class AppRecordingStorage(IOptions<AppRecordingStorageSettings> settings)
+    : IAppRecordingStorage, IRecorderTranscriptReader
 {
     private readonly StorageTarget _s = StorageTarget.From(settings.Value);
     private readonly string _transcriptBucket =
