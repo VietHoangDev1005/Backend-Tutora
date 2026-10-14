@@ -60,8 +60,8 @@ public class AgentReadController(
     {
         // Transcript là dữ liệu buổi học của trẻ vị thành niên: mỗi lượt đọc đều để lại dấu vết.
         logger.LogWarning(
-            "[AgentTranscriptAccess] Agent requested transcript of recorder lesson {LessonId} from {Ip}.",
-            lessonId, HttpContext.Connection.RemoteIpAddress?.ToString());
+            "[AgentTranscriptAccess] Agent {AgentName} requested transcript of recorder lesson {LessonId} via REST from {Ip}.",
+            AgentIdentity.NameOf(HttpContext), lessonId, HttpContext.Connection.RemoteIpAddress?.ToString());
 
         var json = await service.GetTranscriptAsync(lessonId, ct);
         using var doc = JsonDocument.Parse(json);

@@ -151,6 +151,32 @@ public class AgentReadServiceTests
         else Assert.IsType<UnauthorizedResult>(context.Result);
     }
 
+    [Theory]
+    [InlineData("key-khanh", "khanh")]
+    [InlineData("key-michael", "michael")]
+    [InlineData("legacy-key", AgentReadSettings.LegacyKeyName)]
+    [InlineData("key-revoked", null)]   // dòng khoá đã bị xoá giá trị = thu hồi
+    [InlineData("key-khanh ", null)]
+    [InlineData("", null)]
+    [InlineData(null, null)]
+    public void NamedKeys_ResolveToTheirOwner(string? provided, string? expectedName)
+    {
+        var settings = new AgentReadSettings { ApiKey = "legacy-key" };
+        settings.Keys["khanh"] = "key-khanh";
+        settings.Keys["michael"] = "key-michael";
+        settings.Keys["revoked"] = "";
+
+        Assert.Equal(expectedName, settings.ResolveKeyName(provided));
+    }
+
+    [Fact]
+    public void NoKeysConfigured_NothingResolves()
+    {
+        var settings = new AgentReadSettings();
+        Assert.False(settings.HasAnyKey);
+        Assert.Null(settings.ResolveKeyName("anything"));
+    }
+
     private sealed class FakeTranscriptReader : IRecorderTranscriptReader
     {
         public string? Json { get; init; }

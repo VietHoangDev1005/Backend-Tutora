@@ -17,6 +17,7 @@ using MV.ApplicationLayer.Services;
 using MV.ApplicationLayer.BackgroundJobs;
 using MV.DomainLayer.Constants;
 using MV.PresentationLayer.Filters;
+using MV.PresentationLayer.Mcp;
 using MV.PresentationLayer.Migrations;
 using Hangfire;
 using Hangfire.PostgreSql;
@@ -428,6 +429,8 @@ builder.Services.AddScoped<IAppRecordingService, AppRecordingService>();
 // Agent (MCP local) chỉ được đọc transcript: cùng instance kho nhưng qua interface hẹp.
 builder.Services.AddSingleton<IRecorderTranscriptReader>(sp => (AppRecordingStorage)sp.GetRequiredService<IAppRecordingStorage>());
 builder.Services.AddScoped<IAgentReadService, AgentReadService>();
+// MCP (/mcp) cho agent ở máy khác: cùng dữ liệu với /api/agent/recorder/*.
+builder.Services.AddAgentMcp();
 builder.Services.AddScoped<IRecorderService, RecorderService>();
 builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
@@ -904,6 +907,8 @@ app.UseStaticFiles(new StaticFileOptions
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+// /mcp chỉ dành cho agent có khoá AgentRead hợp lệ — chặn trước khi request tới endpoint MCP.
+app.UseAgentMcpKeyCheck();
 
 // M4-T6: Hangfire Dashboard (optional, for monitoring jobs)
 app.UseHangfireDashboard("/hangfire", new DashboardOptions
@@ -921,6 +926,7 @@ app.MapGet("/", () => Results.Content("""
 """, HttpConstants.HtmlContentType));
 
 app.MapControllers();
+app.MapAgentMcp();
 app.MapHub<NotificationHub>("/notificationHub");
 app.MapHub<ChatHub>("/hubs/chat");
 app.MapHub<SessionLobbyHub>("/hubs/session-lobby");
