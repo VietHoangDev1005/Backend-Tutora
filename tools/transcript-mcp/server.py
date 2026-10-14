@@ -17,6 +17,8 @@ import urllib.request
 API_BASE = os.environ.get("TOPTUTOR_API_BASE", "https://api.toptutor.ai").rstrip("/")
 API_KEY = os.environ.get("TOPTUTOR_AGENT_API_KEY", "").strip()
 PROTOCOL_VERSION = "2025-06-18"
+# Cloudflare (Browser Integrity Check) chặn User-Agent mặc định "Python-urllib/x.y" bằng lỗi 1010.
+USER_AGENT = "toptutor-transcript-mcp/1.0"
 
 TOOLS = [
     {
@@ -99,7 +101,7 @@ def call_api(path):
         raise RuntimeError("Thiếu biến môi trường TOPTUTOR_AGENT_API_KEY.")
     req = urllib.request.Request(
         f"{API_BASE}/api/agent/recorder{path}",
-        headers={"X-API-Key": API_KEY, "Accept": "application/json"})
+        headers={"X-API-Key": API_KEY, "Accept": "application/json", "User-Agent": USER_AGENT})
     try:
         with urllib.request.urlopen(req, timeout=60) as res:
             body = json.loads(res.read().decode("utf-8"))
