@@ -334,7 +334,7 @@ public class AppRecordingService(
             ?? throw new RecorderNotFoundException("Không tìm thấy bản ghi.");
         if (lesson.Audiodeletedat != null)
             throw new RecorderNotReadyException(
-                $"File âm thanh đã bị xoá (hết hạn lưu trữ {RecorderRetention.AudioDays} ngày hoặc tài khoản gia sư đã bị xoá).");
+                "File âm thanh đã bị xoá (đã có transcript, hết hạn lưu trữ hoặc tài khoản gia sư đã bị xoá).");
         if (string.IsNullOrWhiteSpace(lesson.Audiokey))
             throw new RecorderNotReadyException("File nghe lại chưa sẵn sàng (chưa ghép xong hoặc bản ghi lỗi).");
 
