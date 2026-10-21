@@ -10,16 +10,19 @@ using MV.DomainLayer.Helpers;
 namespace MV.ApplicationLayer.BackgroundJobs;
 
 /// <summary>
-/// Xoá file âm thanh của buổi ghi âm từ app sau <see cref="RecorderRetention.AudioDays"/> ngày
-/// (các đoạn part-*.m4a + merged.m4a). Báo cáo và lời thoại vẫn giữ trong DB.
+/// Xoá file âm thanh của buổi ghi âm từ app (các đoạn part-*.m4a + merged.m4a). Báo cáo và
+/// transcript vẫn giữ. Một buổi bị xoá file khi:
+///   * AI đã viết xong báo cáo VÀ transcript đã lưu lên kho — file không còn dùng vào việc gì, hoặc
+///   * quá <see cref="RecorderRetention.AudioDays"/> ngày (buổi AI lỗi / chép lời lỗi / bị huỷ:
+///     giữ file trong thời gian đó để còn thử lại).
 ///
-/// Supabase Storage không có lifecycle rule như S3 nên phải tự dọn. Chạy 6 giờ một lần,
+/// Supabase Storage không có lifecycle rule như S3 nên phải tự dọn. Chạy mỗi giờ,
 /// mỗi lượt tối đa 200 buổi để không giữ kết nối DB quá lâu.
 /// </summary>
 public class RecorderAudioRetentionJob(IServiceProvider sp, ILogger<RecorderAudioRetentionJob> logger)
     : BackgroundService
 {
-    private readonly TimeSpan _interval = TimeSpan.FromHours(6);
+    private readonly TimeSpan _interval = TimeSpan.FromHours(1);
     private const int BatchSize = 200;
 
     protected override async Task ExecuteAsync(CancellationToken ct)
@@ -52,7 +55,10 @@ public class RecorderAudioRetentionJob(IServiceProvider sp, ILogger<RecorderAudi
         var expired = await db.RecorderLessons
             .Where(l => l.Audiodeletedat == null
                 && l.Storagekey != null
-                && l.Endedat != null && l.Endedat < cutoff)
+                && ((l.Endedat != null && l.Endedat < cutoff)
+                    || (l.Aistatus == RecorderAiStatus.Completed
+                        && l.Transcriptstatus == RecorderTranscriptStatus.Completed
+                        && l.Transcriptkey != null)))
             .OrderBy(l => l.Endedat)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -69,8 +75,7 @@ public class RecorderAudioRetentionJob(IServiceProvider sp, ILogger<RecorderAudi
                 lesson.Geminifileuri = null;
                 lesson.Geminifileexpiresat = null;
                 await db.SaveChangesAsync(ct);
-                logger.LogInformation("Đã xoá {Count} file âm thanh của buổi {LessonId} (quá {Days} ngày).",
-                    n, lesson.Lessonid, RecorderRetention.AudioDays);
+                logger.LogInformation("Đã xoá {Count} file âm thanh của buổi {LessonId}.", n, lesson.Lessonid);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {

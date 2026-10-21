@@ -31,7 +31,8 @@ public static class RecorderDeliveryChannel
 }
 
 /// <summary>
-/// Hạn lưu trữ file âm thanh gốc: 90 ngày (DPIA §7 — một chu kỳ gói 3 tháng; đối chiếu báo cáo,
+/// Hạn lưu trữ TỐI ĐA của file âm thanh gốc — buổi đã có báo cáo AI + transcript bị xoá file ngay
+/// (RecorderAudioRetentionJob), hạn này chỉ còn áp cho buổi lỗi / bị huỷ: 90 ngày (DPIA §7 — một chu kỳ gói 3 tháng; đối chiếu báo cáo,
 /// khiếu nại, safeguarding — chỉ admin Tutora nghe được, gia sư không). Transcript giữ theo GoogleGemini:TranscriptRetentionDays (90).
 /// </summary>
 public static class RecorderRetention
