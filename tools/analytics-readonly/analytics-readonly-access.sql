@@ -5,13 +5,14 @@
 --
 -- Why: Michael asked (Slack, 2026-10-16) for wider database access than the
 -- agent API's five fixed queries, "might make analysis much easier".
--- On 2026-10-14 the agent API was chosen INSTEAD of a database role
--- (toptutor-main 40-processes/log.md). Run this only after Khanh and Michael
--- decide to add SQL access next to the API, and after the DPIA names it.
+-- On 2026-10-14 the agent API was chosen instead of a database role
+-- (toptutor-main 40-processes/log.md). Khanh, 2026-10-21: keep the agent API
+-- and MCP, add this SQL access next to it, including the report-text view.
+-- Run it only after the database has a backup and the DPIA names it.
 --
 -- What it gives: one schema `analytics` with views over `recorder.*` and the
--- tutors in `public.users`. No names, phone numbers, Zalo IDs, IP addresses,
--- storage keys or free text in the default views. Transcripts are files in
+-- tutors in `public.users`. No names, phone numbers, Zalo IDs, IP addresses
+-- or storage keys; free text only in analytics.lesson_reports. Transcripts are files in
 -- Storage, not rows, so they stay agent-API only.
 --
 -- How to run (Supabase SQL editor or psql as postgres), in order:
@@ -103,9 +104,9 @@ SELECT e.event_id,
        e.created_at
 FROM recorder.consent_events e;
 
--- OPTIONAL, not granted in Part B: report text and the AI draft. Free text
--- that tutors and the model write can contain a pupil's first name. The agent
--- API already returns these fields; grant this view only if that is decided.
+-- Report text and the AI draft, granted in Part B (Khanh, 2026-10-21). Free
+-- text that tutors and the model write can contain a pupil's first name; the
+-- agent API already returns the same fields.
 CREATE OR REPLACE VIEW analytics.lesson_reports AS
 SELECT l.lesson_id,
        l.ai_result,
@@ -130,9 +131,9 @@ END $$;
 
 GRANT USAGE ON SCHEMA analytics TO analytics_reader;
 GRANT SELECT ON analytics.tutors, analytics.students, analytics.lessons,
-                analytics.ai_feedback, analytics.consent_events
+                analytics.ai_feedback, analytics.consent_events,
+                analytics.lesson_reports
       TO analytics_reader;
--- To open report text later:  GRANT SELECT ON analytics.lesson_reports TO analytics_reader;
 
 
 -- =====================================================
@@ -161,10 +162,10 @@ ALTER ROLE analytics_michael SET search_path = analytics;
 -- =====================================================
 -- Must work:
 --   SELECT count(*) FROM analytics.lessons;
+--   SELECT count(*) FROM analytics.lesson_reports;
 -- Must fail with "permission denied":
 --   SELECT 1 FROM recorder.students LIMIT 1;
 --   SELECT 1 FROM public.users LIMIT 1;
---   SELECT 1 FROM analytics.lesson_reports LIMIT 1;
 --   INSERT INTO analytics.lessons (lesson_id) VALUES (gen_random_uuid());
 -- As postgres, the role must hold no table grant outside analytics:
 --   SELECT table_schema, table_name, privilege_type
