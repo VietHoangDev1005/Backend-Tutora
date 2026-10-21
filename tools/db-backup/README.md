@@ -14,8 +14,9 @@ Khoá bí mật không bao giờ được đưa lên GitHub.
 
 ## Không có trong bản sao lưu
 
-- **File trên Supabase Storage**: audio và transcript JSON. Chúng tự xoá sau 90 ngày theo
-  chính sách, và cần cách sao lưu khác nếu muốn giữ.
+- **File trên Supabase Storage**: transcript JSON (giữ 90 ngày) và audio. Audio không giữ lại: bị xoá
+  ngay khi đã có báo cáo AI và transcript (quyết định 2026-10-21), nên không có gì để sao lưu.
+  Muốn giữ transcript lâu hơn 90 ngày thì cần một cách sao lưu khác.
 - Schema của Supabase (`auth`, `storage`, ...), schema `hangfire` (hàng đợi job), role và quyền.
 - Extension: khi khôi phục phải tạo `pgcrypto` và `vector` trước.
 
