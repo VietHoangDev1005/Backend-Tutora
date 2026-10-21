@@ -1,0 +1,54 @@
+name: Nightly DB backup
+
+# Sao lưu DB production mỗi đêm: pg_dump (schema public + recorder) → mã hoá age → artifact
+# giữ 30 ngày. Hướng dẫn cài đặt và khôi phục: tools/db-backup/README.md
+on:
+  schedule:
+    - cron: '0 19 * * *'   # 19:00 UTC = 02:00 giờ VN
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: db-backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: pg_dump → age → artifact
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      PG_MAJOR: '17'   # bằng bản Postgres của Supabase; pg_dump không được cũ hơn server
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/db-backup
+
+      - name: Install pg_dump and age
+        run: |
+          sudo install -d /usr/share/postgresql-common/pgdg
+          sudo curl -fsSL -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
+            https://www.postgresql.org/media/keys/ACCC4CF8.asc
+          echo "deb [signed-by=/usr/share/postgresql-common/pgdg/apt.postgresql.org.asc] https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
+            | sudo tee /etc/apt/sources.list.d/pgdg.list > /dev/null
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "postgresql-client-${PG_MAJOR}" age
+          echo "/usr/lib/postgresql/${PG_MAJOR}/bin" >> "$GITHUB_PATH"
+
+      - name: Dump and encrypt
+        env:
+          BACKUP_DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          BACKUP_AGE_RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+          BACKUP_OUT_DIR: ${{ runner.temp }}/backup-out
+        run: bash tools/db-backup/backup.sh
+
+      - name: Upload encrypted backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: db-backup-${{ github.run_id }}
+          path: ${{ runner.temp }}/backup-out/*.dump.age
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0   # file đã nén + mã hoá, nén thêm không được gì
