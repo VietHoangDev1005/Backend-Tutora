@@ -76,3 +76,41 @@ public class RecorderParentLinkResultResponse
     public string TutorName { get; set; } = string.Empty;
     public DateTime LinkedAt { get; set; }
 }
+
+/// <summary>Link Mini App để phụ huynh xem báo cáo một buổi học.</summary>
+public class RecorderParentReportLinkResponse
+{
+    public string Url { get; set; } = string.Empty;
+    public DateTime ExpiresAt { get; set; }
+}
+
+/// <summary>
+/// Báo cáo một buổi học cho phụ huynh, mở trong Mini App. Chỉ gồm phần gia sư đã duyệt và số bài
+/// thống kê từ biên bản; không có lời thoại, nhận xét cách dạy hay số điện thoại.
+/// </summary>
+public class RecorderParentReportResponse
+{
+    public string StudentName { get; set; } = string.Empty;
+    public string TutorName { get; set; } = string.Empty;
+    public string? Subject { get; set; }
+    public short? Grade { get; set; }
+    public DateTime LessonDate { get; set; }
+    public int DurationMinutes { get; set; }
+    public string LessonContent { get; set; } = string.Empty;
+    public string? TutorNotes { get; set; }
+    public string? Homework { get; set; }
+
+    /// <summary>null khi biên bản không ghi bài nào học sinh tự làm.</summary>
+    public RecorderParentReportExercises? Exercises { get; set; }
+
+    /// <summary>OA để nút "Nhắn TopTutor" mở cuộc trò chuyện.</summary>
+    public string OaId { get; set; } = string.Empty;
+}
+
+public class RecorderParentReportExercises
+{
+    /// <summary>Số bài học sinh làm, không tính bài gia sư làm mẫu.</summary>
+    public int Total { get; set; }
+    public int SelfCorrect { get; set; }
+    public int CorrectWithHint { get; set; }
+}
