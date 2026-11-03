@@ -257,7 +257,7 @@ public class RecorderReportDeliveryJob(IServiceProvider sp, ILogger<RecorderRepo
     /// Bỏ ký hiệu markdown/LaTeX thường gặp trong báo cáo AI (tiêu đề #, in đậm *, gạch đầu dòng, $...$,
     /// backtick) — tin Zalo hiển thị văn bản thuần nên các ký tự này chỉ làm rối và tốn chỗ.
     /// </summary>
-    private static string? StripMarkdown(string? value)
+    internal static string? StripMarkdown(string? value)
     {
         if (string.IsNullOrWhiteSpace(value)) return value;
         var text = ListMarker.Replace(value, string.Empty);

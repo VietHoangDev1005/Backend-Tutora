@@ -104,6 +104,13 @@ public static class RecorderParentInviteRules
     public const string ConsentVersion = "2026-09-v1";
 }
 
+/// <summary>Link xem báo cáo buổi học trong Mini App.</summary>
+public static class RecorderParentReportRules
+{
+    /// <summary>Phụ huynh có thể mở lại tin Zalo cũ, nên hạn dài hơn link mời.</summary>
+    public const int LinkValidDays = 90;
+}
+
 /// <summary>Trạng thái liên kết Zalo của phụ huynh, hiển thị trên app gia sư.</summary>
 public static class RecorderParentLinkStatus
 {

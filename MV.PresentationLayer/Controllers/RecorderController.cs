@@ -16,7 +16,10 @@ namespace MV.PresentationLayer.Controllers;
 [ApiController]
 [Route("api/recorder")]
 [Authorize(Roles = UserRole.Tutor)]
-public class RecorderController(IRecorderService service, IRecorderParentLinkService parentLink) : ControllerBase
+public class RecorderController(
+    IRecorderService service,
+    IRecorderParentLinkService parentLink,
+    IRecorderParentReportService parentReports) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -82,4 +85,9 @@ public class RecorderController(IRecorderService service, IRecorderParentLinkSer
         await service.DeleteLessonAsync(lessonId, UserId, ct);
         return Ok(APIResponse<object>.Success(new { }, "Đã xoá buổi học."));
     }
+
+    /// <summary>Tạo link Mini App để phụ huynh xem báo cáo của buổi đã duyệt.</summary>
+    [HttpPost("lessons/{lessonId:guid}/parent-report-link")]
+    public async Task<IActionResult> CreateParentReportLink(Guid lessonId, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await parentReports.CreateLinkAsync(lessonId, UserId, ct), "Đã tạo link báo cáo."));
 }

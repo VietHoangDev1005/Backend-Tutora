@@ -7,6 +7,7 @@ namespace MV.DomainLayer.Configuration;
 ///   SecretKey : khoá bí mật của Zalo App chứa Mini App — backend dùng để gọi Graph API
 ///               với access token lấy từ Mini App (getAccessToken). Để trống thì dùng
 ///               khoá của ZaloOA (khi Mini App và OA dùng chung một Zalo App).
+///   ReportLinkSecret: khoá ký link xem báo cáo buổi học. Đổi khoá thì mọi link đã gửi hết hiệu lực.
 ///   AllowUnverifiedInDevelopment: chỉ Development — chấp nhận idByOA từ Mini App mà
 ///               không đối chiếu với Zalo (khi chưa có OA token). KHÔNG bật ở production.
 /// </summary>
@@ -16,6 +17,7 @@ public class ZaloMiniAppSettings
 
     public string MiniAppId { get; set; } = string.Empty;
     public string? SecretKey { get; set; }
+    public string? ReportLinkSecret { get; set; }
     public bool AllowUnverifiedInDevelopment { get; set; }
 
     public string BuildUrl(string path, string query) =>

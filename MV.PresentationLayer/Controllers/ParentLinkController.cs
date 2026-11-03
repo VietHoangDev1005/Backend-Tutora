@@ -15,7 +15,7 @@ namespace MV.PresentationLayer.Controllers;
 [ApiController]
 [Route("api/parent-link")]
 [AllowAnonymous]
-public class ParentLinkController(IRecorderParentLinkService service) : ControllerBase
+public class ParentLinkController(IRecorderParentLinkService service, IRecorderParentReportService reports) : ControllerBase
 {
     /// <summary>GET /api/parent-link/invites/{token} — thông tin hiển thị trước khi đồng ý.</summary>
     [HttpGet("invites/{token}")]
@@ -33,4 +33,10 @@ public class ParentLinkController(IRecorderParentLinkService service) : Controll
         var result = await service.AcceptInviteAsync(token, body, ip, ua, ct);
         return Ok(APIResponse<object>.Success(result, "Đã kết nối Zalo."));
     }
+
+    /// <summary>GET /api/parent-link/reports/{token} — báo cáo một buổi học, token nằm trong link.</summary>
+    [HttpGet("reports/{token}")]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> GetReport(string token, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await reports.GetReportAsync(token, ct), "Lấy báo cáo thành công."));
 }

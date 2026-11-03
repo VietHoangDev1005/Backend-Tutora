@@ -45,6 +45,12 @@ namespace MV.DomainLayer.Exceptions
         public RecorderInviteInvalidException(string message) : base(message) { }
     }
 
+    /// <summary>Link xem báo cáo không dùng được (sai, hết hạn, buổi không còn, phụ huynh đã rút đồng ý).</summary>
+    public class RecorderReportLinkInvalidException : BadRequestException
+    {
+        public RecorderReportLinkInvalidException(string message) : base(message) { }
+    }
+
     /// <summary>Không xác minh được tài khoản Zalo của phụ huynh.</summary>
     public class RecorderZaloVerifyException : BadRequestException
     {

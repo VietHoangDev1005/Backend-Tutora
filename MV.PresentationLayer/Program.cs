@@ -433,6 +433,7 @@ builder.Services.AddScoped<IAgentReadService, AgentReadService>();
 builder.Services.AddAgentMcp();
 builder.Services.AddScoped<IRecorderService, RecorderService>();
 builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService>();
+builder.Services.AddScoped<IRecorderParentReportService, RecorderParentReportService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
 builder.Services.AddHostedService<MV.PresentationLayer.BackgroundServices.RecordingRelayHostedService>();
 builder.Services.AddScoped<ITutorFinanceService, TutorFinanceService>();
