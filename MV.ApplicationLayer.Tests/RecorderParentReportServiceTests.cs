@@ -52,6 +52,7 @@ public class RecorderParentReportServiceTests
         Assert.Equal(4, report.Exercises!.Total);
         Assert.Equal(2, report.Exercises.SelfCorrect);
         Assert.Equal(1, report.Exercises.CorrectWithHint);
+        Assert.Equal(1, report.Exercises.TutorDemos);
     }
 
     [Fact]

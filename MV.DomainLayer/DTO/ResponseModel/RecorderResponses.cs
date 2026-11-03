@@ -113,4 +113,7 @@ public class RecorderParentReportExercises
     public int Total { get; set; }
     public int SelfCorrect { get; set; }
     public int CorrectWithHint { get; set; }
+
+    /// <summary>Số bài gia sư làm mẫu, để Mini App giải thích vì sao Total ít hơn số bài trong nội dung.</summary>
+    public int TutorDemos { get; set; }
 }

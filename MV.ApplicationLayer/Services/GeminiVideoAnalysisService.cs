@@ -280,7 +280,7 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
             PHẦN 1 — BÁO CÁO ĐẦY ĐỦ (gia sư xem và sửa trước khi gửi phụ huynh):
             - lessonContent: Hôm nay con học chủ đề gì và làm gì trong buổi (giảng lý thuyết, luyện những dạng bài nào, khoảng bao nhiêu bài). Số bài phải khớp với số mục trong sessionMinutes.exercises. 2–4 câu.
             - homework: Bài tập về nhà gia sư THẬT SỰ giao (dạng bài, số lượng). Nếu audio không nhắc tới, ghi đúng: "Không đề cập giao bài tập."
-            - tutorNotes: Một điều con làm tốt và một điều con cần cải thiện, đều cụ thể và có trong buổi học; thêm việc gia sư sẽ làm tiếp nếu gia sư có nói. Nếu không có căn cứ, ghi đúng: "Không đề cập gì thêm."
+            - tutorNotes: Viết đúng dạng "Làm tốt: … Cần cải thiện: … Buổi tới: …". Mỗi phần cụ thể và có trong buổi học; bỏ phần "Buổi tới" nếu gia sư không nói việc sẽ làm tiếp. Nếu không có căn cứ, ghi đúng: "Không đề cập gì thêm."
 
             PHẦN 2 — sessionMinutes: BIÊN BẢN cho GIA SƯ đọc lại thay vì nghe lại cả buổi. Chi tiết về nội dung và cách học của học sinh, nhưng không thừa: mọi ý phải giúp gia sư dạy buổi sau tốt hơn.
             - summary: 3–5 câu: mục tiêu buổi học, diễn biến chính, kết quả.
