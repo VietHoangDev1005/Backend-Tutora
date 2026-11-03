@@ -114,7 +114,8 @@ public class RecorderParentReportService(
         {
             Total = attempted.Count,
             SelfCorrect = attempted.Count(e => e.Result == "Tự làm đúng"),
-            CorrectWithHint = attempted.Count(e => e.Result == "Đúng sau khi được gợi ý")
+            CorrectWithHint = attempted.Count(e => e.Result == "Đúng sau khi được gợi ý"),
+            TutorDemos = exercises.Count - attempted.Count
         };
     }
 
