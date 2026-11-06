@@ -101,8 +101,14 @@ public static partial class RecorderTranscriptFormatter
     {
         var doc = new
         {
-            schemaVersion = 1,
+            // v2 (2026-11-06): thêm tutorId, studentId, scheduledStart, lessonDate để mỗi transcript
+            // tự mang ngày buổi học + ID học sinh/gia sư (kế hoạch chất lượng buổi học, M0).
+            schemaVersion = 2,
             lessonId = lesson.Lessonid,
+            tutorId = lesson.Tutorid,
+            studentId = lesson.Studentid,
+            scheduledStart = lesson.Scheduledstart,
+            lessonDate = LessonDateVn(lesson),
             source = lesson.Classsessionid != null ? "booking" : "offplatform",
             subject = lesson.Subject ?? student?.Subject,
             grade = student?.Grade,
@@ -117,5 +123,15 @@ public static partial class RecorderTranscriptFormatter
             segments = segments.Select(s => new { start = s.Start, speaker = s.Speaker, text = s.Text })
         };
         return JsonSerializer.Serialize(doc, JsonOptions);
+    }
+
+    /// <summary>
+    /// Ngày buổi học theo giờ Việt Nam (yyyy-MM-dd): theo lịch nếu có, không thì theo giờ bắt đầu ghi.
+    /// Mốc thời gian trong DB là UTC.
+    /// </summary>
+    public static string? LessonDateVn(RecorderLesson lesson)
+    {
+        var at = lesson.Scheduledstart ?? lesson.Startedat;
+        return at?.AddHours(7).ToString("yyyy-MM-dd");
     }
 }
