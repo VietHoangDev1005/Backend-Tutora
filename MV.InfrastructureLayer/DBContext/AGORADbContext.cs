@@ -90,6 +90,8 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
 
     public virtual DbSet<RecorderAiFeedback> RecorderAiFeedbacks { get; set; }
 
+    public virtual DbSet<RecorderLessonMetrics> RecorderLessonMetrics { get; set; }
+
     public virtual DbSet<SessionEngagementSample> SessionEngagementSamples { get; set; }
 
     public virtual DbSet<AgoraChannelEvent> AgoraChannelEvents { get; set; }
@@ -2137,6 +2139,29 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Reason).HasMaxLength(30).HasColumnName("reason");
             entity.Property(e => e.Note).HasMaxLength(1000).HasColumnName("note");
             entity.Property(e => e.Createdat).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<RecorderLessonMetrics>(entity =>
+        {
+            entity.HasKey(e => e.Lessonid).HasName("lesson_metrics_pkey");
+            entity.ToTable("lesson_metrics", "recorder");
+
+            entity.Property(e => e.Lessonid).ValueGeneratedNever().HasColumnName("lesson_id");
+            entity.Property(e => e.Metricsversion).HasMaxLength(30).HasColumnName("metrics_version");
+            entity.Property(e => e.Computedat).HasColumnType("timestamp without time zone").HasColumnName("computed_at");
+            entity.Property(e => e.Segmentcount).HasColumnName("segment_count");
+            entity.Property(e => e.Tutorturns).HasColumnName("tutor_turns");
+            entity.Property(e => e.Studentturns).HasColumnName("student_turns");
+            entity.Property(e => e.Tutorwords).HasColumnName("tutor_words");
+            entity.Property(e => e.Studentwords).HasColumnName("student_words");
+            entity.Property(e => e.Unknownwords).HasColumnName("unknown_words");
+            entity.Property(e => e.Studenttalkshare).HasPrecision(5, 4).HasColumnName("student_talk_share");
+            entity.Property(e => e.Bothvoices).HasColumnName("both_voices");
+            entity.Property(e => e.Unclearmarks).HasColumnName("unclear_marks");
+            entity.Property(e => e.Transcriptminutes).HasPrecision(7, 2).HasColumnName("transcript_minutes");
+            entity.Property(e => e.Wordsperminute).HasPrecision(7, 2).HasColumnName("words_per_minute");
+            entity.Property(e => e.Gapcv).HasPrecision(7, 4).HasColumnName("gap_cv");
+            entity.Property(e => e.Suspectnonverbatim).HasColumnName("suspect_non_verbatim");
         });
 
         modelBuilder.Entity<RecorderLesson>(entity =>

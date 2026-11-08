@@ -43,6 +43,7 @@ public interface IAppDbContext
     DbSet<RecorderParentInvite> RecorderParentInvites { get; }
     DbSet<RecorderConsentEvent> RecorderConsentEvents { get; }
     DbSet<RecorderAiFeedback> RecorderAiFeedbacks { get; }
+    DbSet<RecorderLessonMetrics> RecorderLessonMetrics { get; }
     DbSet<SessionEngagementSample> SessionEngagementSamples { get; }
     DbSet<AgoraChannelEvent> AgoraChannelEvents { get; }
     DbSet<SessionParticipant> SessionParticipants { get; }
