@@ -36,15 +36,14 @@ public static class RecorderDeliveryChannel
 /// (quyết định 2026-10-21: không giữ audio để đối chiếu — khiếu nại dựa trên transcript và báo cáo đã duyệt).
 /// Transcript giữ theo GoogleGemini:TranscriptRetentionDays (90).
 ///
-/// Cập nhật 2026-11-06: quy tắc xoá audio được HOÃN (quyết định 2026-10-21, toptutor-main
-/// 00-strategy/01-decisions/2026-10-21_data-retention-audio-rule-deferred.md). Job chỉ chạy khi cấu hình
-/// <see cref="AudioDeletionEnabledKey"/> = true; mặc định tắt.
+/// Cập nhật 2026-11-09: job xoá audio vẫn chạy như trước (Khanh). Tắt bằng cấu hình
+/// <see cref="AudioDeletionEnabledKey"/> = false; mặc định bật.
 /// </summary>
 public static class RecorderRetention
 {
     public const int AudioDays = 90;
 
-    /// <summary>Khoá cấu hình bật job xoá audio. Mặc định false (không xoá).</summary>
+    /// <summary>Khoá cấu hình bật job xoá audio. Mặc định true (xoá như trước).</summary>
     public const string AudioDeletionEnabledKey = "Recorder:AudioDeletionEnabled";
 }
 

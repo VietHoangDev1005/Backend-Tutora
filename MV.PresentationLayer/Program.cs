@@ -600,9 +600,8 @@ builder.Services.AddScoped<ITutorSuggestionService, TutorSuggestionService>();
 // Background job
 //builder.Services.AddHostedService<EmailConsumerService>();
 builder.Services.AddHostedService<PaymentTimeoutJob>();
-// Xoá audio đang TẮT: quyết định 2026-10-21 hoãn quy tắc lưu audio đến khi sản phẩm xong
-// (toptutor-main, data-retention-audio-rule-deferred). Chỉ bật lại bằng Recorder:AudioDeletionEnabled=true.
-if (builder.Configuration.GetValue(RecorderRetention.AudioDeletionEnabledKey, false))
+// Xoá audio vẫn BẬT như trước (Khanh, 2026-11-09). Tắt bằng Recorder:AudioDeletionEnabled=false.
+if (builder.Configuration.GetValue(RecorderRetention.AudioDeletionEnabledKey, true))
     builder.Services.AddHostedService<RecorderAudioRetentionJob>();
 builder.Services.AddHostedService<RecorderReportDeliveryJob>();
 builder.Services.AddHostedService<RecorderLessonMetricsJob>();
