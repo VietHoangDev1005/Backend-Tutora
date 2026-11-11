@@ -13,5 +13,8 @@ public static class ServiceKeys
         public const string ZaloOA = "ZaloOA";
         public const string ZaloZNS = "ZaloZNS";
         public const string TutorAi = "TutorAi";
+
+        /// <summary>Cùng tutora-ai nhưng không giới hạn timeout ở HttpClient — /topi/run tự đặt trần (Topi:TimeoutSeconds).</summary>
+        public const string TutorAiTopi = "TutorAiTopi";
     }
 }
