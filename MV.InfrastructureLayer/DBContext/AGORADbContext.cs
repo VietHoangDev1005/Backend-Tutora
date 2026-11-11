@@ -92,6 +92,14 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
 
     public virtual DbSet<RecorderLessonMetrics> RecorderLessonMetrics { get; set; }
 
+    public virtual DbSet<RecorderTopiRun> RecorderTopiRuns { get; set; }
+
+    public virtual DbSet<RecorderSkillNode> RecorderSkillNodes { get; set; }
+
+    public virtual DbSet<RecorderPupilSkill> RecorderPupilSkills { get; set; }
+
+    public virtual DbSet<RecorderPupilSkillEvent> RecorderPupilSkillEvents { get; set; }
+
     public virtual DbSet<SessionEngagementSample> SessionEngagementSamples { get; set; }
 
     public virtual DbSet<AgoraChannelEvent> AgoraChannelEvents { get; set; }
@@ -2162,6 +2170,67 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Wordsperminute).HasPrecision(7, 2).HasColumnName("words_per_minute");
             entity.Property(e => e.Gapcv).HasPrecision(7, 4).HasColumnName("gap_cv");
             entity.Property(e => e.Suspectnonverbatim).HasColumnName("suspect_non_verbatim");
+        });
+
+        // ── Topi v1 (xem V20261111__recorder_topi.sql) ──
+        modelBuilder.Entity<RecorderTopiRun>(entity =>
+        {
+            entity.HasKey(e => new { e.Lessonid, e.Version }).HasName("topi_run_pkey");
+            entity.ToTable("topi_run", "recorder");
+
+            entity.Property(e => e.Lessonid).HasColumnName("lesson_id");
+            entity.Property(e => e.Version).HasMaxLength(30).HasColumnName("version");
+            entity.Property(e => e.Status).HasMaxLength(20).HasColumnName("status");
+            entity.Property(e => e.Requesthash).HasMaxLength(64).HasColumnName("request_hash");
+            entity.Property(e => e.Response).HasColumnType("jsonb").HasColumnName("response");
+            entity.Property(e => e.Error).HasColumnName("error");
+            entity.Property(e => e.Createdat).HasColumnType("timestamp without time zone").HasColumnName("created_at");
+        });
+
+        modelBuilder.Entity<RecorderSkillNode>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("skill_node_pkey");
+            entity.ToTable("skill_node", "recorder");
+
+            entity.Property(e => e.Id).HasMaxLength(10).ValueGeneratedNever().HasColumnName("id");
+            entity.Property(e => e.Grade).HasColumnName("grade");
+            entity.Property(e => e.Namevi).HasColumnName("name_vi");
+            entity.Property(e => e.Nameen).HasColumnName("name_en");
+        });
+
+        modelBuilder.Entity<RecorderPupilSkill>(entity =>
+        {
+            entity.HasKey(e => new { e.Studentid, e.Nodeid }).HasName("pupil_skill_pkey");
+            entity.ToTable("pupil_skill", "recorder");
+
+            entity.Property(e => e.Studentid).HasColumnName("student_id");
+            entity.Property(e => e.Nodeid).HasMaxLength(10).HasColumnName("node_id");
+            entity.Property(e => e.Firstseenlesson).HasColumnName("first_seen_lesson");
+            entity.Property(e => e.Firstseenat).HasColumnName("first_seen_at");
+            entity.Property(e => e.Firstlevel).HasMaxLength(20).HasColumnName("first_level");
+            entity.Property(e => e.Level).HasMaxLength(20).HasColumnName("level");
+            entity.Property(e => e.Stars).HasColumnName("stars");
+            entity.Property(e => e.Updatedat).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
+        });
+
+        modelBuilder.Entity<RecorderPupilSkillEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id).HasName("pupil_skill_event_pkey");
+            entity.ToTable("pupil_skill_event", "recorder");
+
+            entity.Property(e => e.Id).HasDefaultValueSql("gen_random_uuid()").HasColumnName("id");
+            entity.Property(e => e.Studentid).HasColumnName("student_id");
+            entity.Property(e => e.Nodeid).HasMaxLength(10).HasColumnName("node_id");
+            entity.Property(e => e.Lessonid).HasColumnName("lesson_id");
+            entity.Property(e => e.Fromlevel).HasMaxLength(20).HasColumnName("from_level");
+            entity.Property(e => e.Tolevel).HasMaxLength(20).HasColumnName("to_level");
+            entity.Property(e => e.Star).HasColumnName("star");
+            entity.Property(e => e.Rule).HasMaxLength(40).HasColumnName("rule");
+            entity.Property(e => e.Evidence).HasColumnType("jsonb").HasColumnName("evidence");
+            entity.Property(e => e.Status).HasMaxLength(20).HasColumnName("status");
+            entity.Property(e => e.Confirmedby).HasMaxLength(50).HasColumnName("confirmed_by");
+            entity.Property(e => e.Confirmedat).HasColumnType("timestamp without time zone").HasColumnName("confirmed_at");
+            entity.Property(e => e.Createdat).HasColumnType("timestamp without time zone").HasColumnName("created_at");
         });
 
         modelBuilder.Entity<RecorderLesson>(entity =>
