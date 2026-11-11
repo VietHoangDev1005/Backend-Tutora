@@ -96,6 +96,30 @@ public class TopiShadowJobTests
     }
 
     [Fact]
+    public async Task Run_NextLessonGetsShadowStateFromEarlierRun_WithoutWritingPupilSkill()
+    {
+        await using var db = CreateContext();
+        var (first, student) = Seed(db);
+        await db.SaveChangesAsync();
+        await Job(db, new FakeTopiClient(Ok())).RunCoreAsync(first.Lessonid, default);
+
+        var next = AddLesson(db, student.Studentid, first.Scheduledstart!.Value.AddDays(7));
+        next.Transcriptkey = TranscriptKey;
+        next.Transcriptstatus = RecorderTranscriptStatus.Completed;
+        await db.SaveChangesAsync();
+        var ai = new FakeTopiClient(TopiRunResult.Fail("stop"));
+        await Job(db, ai).RunCoreAsync(next.Lessonid, default);
+
+        var states = Assert.Single(ai.Requests).SkillStates.ToDictionary(s => s.Node);
+        Assert.Equal(["N7.03", "N8.01"], states.Keys.Order());
+        Assert.Equal((SkillLevel.ToDo, "2026-11-09"), (states["N7.03"].Level, states["N7.03"].FirstSeen));
+        Assert.Equal((SkillLevel.Standard, "2026-11-09"), (states["N8.01"].Level, states["N8.01"].StandardSince));
+        var obs = Assert.Single(states["N7.03"].Observations);
+        Assert.Equal(("2026-11-09", "wrong"), (obs.LessonDate, obs.Outcome));
+        Assert.Empty(db.RecorderPupilSkills);
+    }
+
+    [Fact]
     public async Task Run_SkipsWhenSuccessfulRunExists()
     {
         await using var db = CreateContext();

@@ -48,6 +48,8 @@ public sealed class TopiSkillState
     [JsonPropertyName("level")] public string Level { get; set; } = "";
     [JsonPropertyName("first_seen")] public string? FirstSeen { get; set; }
     [JsonPropertyName("last_change")] public string? LastChange { get; set; }
+    /// <summary>Ngày lên mức standard (cho luật mastered: ≥ 21 ngày sau); null nếu chưa standard.</summary>
+    [JsonPropertyName("standard_since")] public string? StandardSince { get; set; }
     [JsonPropertyName("observations")] public List<TopiSkillStateObservation> Observations { get; set; } = [];
 }
 

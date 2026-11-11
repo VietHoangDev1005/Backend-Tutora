@@ -77,14 +77,13 @@ public class TopiShadowJob(
         }
 
         var student = await db.RecorderStudents.AsNoTracking().FirstOrDefaultAsync(s => s.Studentid == studentId, ct);
-        var pupilSkills = await db.RecorderPupilSkills.AsNoTracking()
-            .Where(p => p.Studentid == studentId)
-            .ToListAsync(ct);
+        // Mức đã xác nhận (pupil_skill) + trạng thái bóng từ các buổi trước. Chỉ đọc.
+        var skillStates = await TopiSkillStateBuilder.LoadAsync(db, lesson, studentId, ct);
 
         TopiRunRequest request;
         try
         {
-            request = BuildRequest(lesson, student, studentId, json, pupilSkills);
+            request = BuildRequest(lesson, student, studentId, json, skillStates);
         }
         catch (JsonException ex)
         {
@@ -114,7 +113,7 @@ public class TopiShadowJob(
         var errors = response.Errors is { Count: > 0 }
             ? JsonSerializer.Serialize(response.Errors, EvidenceJson)
             : null;
-        await AddProposedEventsAsync(lesson, studentId, response, pupilSkills, ct);
+        await AddProposedEventsAsync(lesson, studentId, response, skillStates, ct);
         await SaveRunAsync(lessonId, version, TopiRunStatus.Ok, requestHash, result.RawJson, errors, ct);
         return TopiShadowOutcome.Stored;
     }
@@ -123,7 +122,7 @@ public class TopiShadowJob(
 
     internal static TopiRunRequest BuildRequest(
         RecorderLesson lesson, RecorderStudent? student, Guid studentId, string transcriptJson,
-        IReadOnlyList<RecorderPupilSkill> pupilSkills)
+        List<TopiSkillState> skillStates)
     {
         using var doc = JsonDocument.Parse(transcriptJson);
         var root = doc.RootElement;
@@ -164,14 +163,7 @@ public class TopiShadowJob(
             DurationSec = duration,
             BookedMin = bookedMin,
             Transcript = new TopiTranscript { Segments = segments },
-            // Chưa lưu quan sát riêng: gửi mức hiện tại, observations rỗng.
-            SkillStates = pupilSkills.Select(p => new TopiSkillState
-            {
-                Node = p.Nodeid,
-                Level = p.Level,
-                FirstSeen = p.Firstseenat.ToString("yyyy-MM-dd"),
-                LastChange = p.Updatedat.AddHours(7).ToString("yyyy-MM-dd"),
-            }).ToList(),
+            SkillStates = skillStates,
             Outputs = [.. TopiOutput.All],
         };
     }
@@ -212,13 +204,13 @@ public class TopiShadowJob(
     /// </summary>
     private async Task AddProposedEventsAsync(
         RecorderLesson lesson, Guid studentId, TopiRunResponse response,
-        IReadOnlyList<RecorderPupilSkill> pupilSkills, CancellationToken ct)
+        IReadOnlyList<TopiSkillState> skillStates, CancellationToken ct)
     {
         var skills = response.Skills;
         if (skills is null) return;
 
         var knownNodes = (await db.RecorderSkillNodes.AsNoTracking().Select(n => n.Id).ToListAsync(ct)).ToHashSet();
-        var alreadySeen = pupilSkills.Select(p => p.Nodeid).ToHashSet();
+        var alreadySeen = skillStates.Select(s => s.Node).ToHashSet();
         var observations = skills.Observations ?? [];
         var now = TimeZoneHelper.UtcNow;
         var dropped = 0;
