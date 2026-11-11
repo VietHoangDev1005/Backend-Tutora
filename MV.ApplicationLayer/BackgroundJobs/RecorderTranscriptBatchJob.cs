@@ -63,13 +63,15 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
         var gemini = scope.ServiceProvider.GetRequiredService<IGeminiVideoAnalysisService>();
         var recorderAi = scope.ServiceProvider.GetRequiredService<IRecorderAiService>();
         var settings = scope.ServiceProvider.GetRequiredService<IOptions<GoogleGeminiSettings>>().Value;
+        // Topi v1 chạy bóng: chỉ xếp hàng khi Topi:ShadowEnabled (mặc định tắt).
+        var topi = scope.ServiceProvider.GetService<ITopiShadowTrigger>();
 
         if (!storage.Enabled || string.IsNullOrWhiteSpace(settings.ApiKey)) return;
 
-        await PollBatchesAsync(db, storage, gemini, settings, ct);
+        await PollBatchesAsync(db, storage, gemini, settings, topi, ct);
         await MigrateLegacyTextAsync(db, storage, ct);
         if (settings.GenerateTranscript)
-            await SubmitQueuedAsync(db, storage, gemini, recorderAi, settings, ct);
+            await SubmitQueuedAsync(db, storage, gemini, recorderAi, settings, topi, ct);
         await DeleteExpiredAsync(db, storage, settings, ct);
     }
 
@@ -77,7 +79,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
 
     private async Task PollBatchesAsync(
         IAppDbContext db, IAppRecordingStorage storage, IGeminiVideoAnalysisService gemini,
-        GoogleGeminiSettings settings, CancellationToken ct)
+        GoogleGeminiSettings settings, ITopiShadowTrigger? topi, CancellationToken ct)
     {
         var batchNames = await db.RecorderLessons
             .Where(l => l.Transcriptstatus == RecorderTranscriptStatus.Batching && l.Transcriptbatch != null)
@@ -135,6 +137,9 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
                         await SaveTranscriptAsync(storage, lesson, context, item.Text, settings.TranscriptModel, now, ct);
                     }
                     await db.SaveChangesAsync(ct);
+                    // Sau SaveChanges: job Topi đọc transcript_key từ DB.
+                    if (lesson.Transcriptstatus == RecorderTranscriptStatus.Completed)
+                        topi?.OnTranscriptSaved(lesson.Lessonid);
                 }
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
@@ -192,7 +197,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
 
     private async Task SubmitQueuedAsync(
         IAppDbContext db, IAppRecordingStorage storage, IGeminiVideoAnalysisService gemini, IRecorderAiService recorderAi,
-        GoogleGeminiSettings settings, CancellationToken ct)
+        GoogleGeminiSettings settings, ITopiShadowTrigger? topi, CancellationToken ct)
     {
         var queued = await db.RecorderLessons
             .Where(l => l.Transcriptstatus == RecorderTranscriptStatus.Queued
@@ -236,7 +241,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
 
         if (items.Count > 0 && !settings.TranscriptUseBatch)
         {
-            await TranscribeDirectAsync(db, storage, gemini, settings, items, included, now, ct);
+            await TranscribeDirectAsync(db, storage, gemini, settings, topi, items, included, now, ct);
         }
         else if (items.Count > 0)
         {
@@ -259,7 +264,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
                 logger.LogWarning(
                     "Batch API bị từ chối (400) — chép lời trực tiếp {Count} buổi. Kiểm tra billing của project Gemini.",
                     items.Count);
-                await TranscribeDirectAsync(db, storage, gemini, settings, items, included, now, ct);
+                await TranscribeDirectAsync(db, storage, gemini, settings, topi, items, included, now, ct);
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
@@ -274,7 +279,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
     /// lỗi không kéo theo các buổi khác.</summary>
     private async Task TranscribeDirectAsync(
         IAppDbContext db, IAppRecordingStorage storage, IGeminiVideoAnalysisService gemini,
-        GoogleGeminiSettings settings, List<GeminiBatchAudioItem> items, List<RecorderLesson> lessons,
+        GoogleGeminiSettings settings, ITopiShadowTrigger? topi, List<GeminiBatchAudioItem> items, List<RecorderLesson> lessons,
         DateTime now, CancellationToken ct)
     {
         var context = await LoadContextAsync(db, lessons, ct);
@@ -292,6 +297,8 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
                 RequeueOrFail(lesson, "Chép lời trực tiếp thất bại.", now);
             }
             await db.SaveChangesAsync(ct);
+            if (lesson.Transcriptstatus == RecorderTranscriptStatus.Completed)
+                topi?.OnTranscriptSaved(lesson.Lessonid);
         }
         logger.LogInformation("Chép lời trực tiếp {Count} buổi.", lessons.Count);
     }

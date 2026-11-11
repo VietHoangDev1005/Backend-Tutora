@@ -22,7 +22,7 @@ namespace MV.PresentationLayer.Controllers;
 [ApiController]
 [Route("api/recording/app")]
 [Authorize(Roles = UserRole.Tutor)]
-public class AppRecordingController(IAppRecordingService service) : ControllerBase
+public class AppRecordingController(IAppRecordingService service, ITopiReadService topi) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -107,4 +107,18 @@ public class AppRecordingController(IAppRecordingService service) : ControllerBa
         await service.DiscardAsync(recordingId, UserId, ct);
         return Ok(APIResponse<object>.Success(new { }, "Đã bỏ bản ghi."));
     }
+
+    /// <summary>GET /api/recording/app/topi/flags — {report, plan, tips, skills} từ Topi:Flags:*, mặc định tắt hết.</summary>
+    [HttpGet("topi/flags")]
+    public IActionResult TopiFlags() =>
+        Ok(APIResponse<TopiFlagsResponse>.Success(topi.GetFlags(), "Lấy cờ Topi thành công."));
+
+    /// <summary>
+    /// GET /api/recording/app/{lessonId}/topi — đầu ra Topi của buổi, chỉ các đầu ra có cờ bật,
+    /// chỉ cho gia sư dạy buổi đó.
+    /// </summary>
+    [HttpGet("{lessonId:guid}/topi")]
+    public async Task<IActionResult> GetTopi(Guid lessonId, CancellationToken ct) =>
+        Ok(APIResponse<Dictionary<string, object?>>.Success(
+            await topi.GetForTutorAsync(lessonId, UserId, ct), "Lấy kết quả Topi thành công."));
 }

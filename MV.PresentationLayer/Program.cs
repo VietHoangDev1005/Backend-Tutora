@@ -71,6 +71,8 @@ builder.Services.Configure<ZaloOAConfig>(builder.Configuration.GetSection(Config
 builder.Services.Configure<CloudinarySettings>(builder.Configuration.GetSection("Cloudinary"));
 builder.Services.Configure<LocalStorageSettings>(builder.Configuration.GetSection(LocalStorageSettings.SectionName));
 builder.Services.Configure<TutorAiSettings>(builder.Configuration.GetSection(TutorAiSettings.SectionName));
+// Topi v1: Topi:ShadowEnabled và Topi:Flags:* — tắt hết nếu không cấu hình.
+builder.Services.Configure<TopiSettings>(builder.Configuration.GetSection(TopiSettings.SectionName));
 // builder.Services.Configure<InternalApiSettings>(builder.Configuration.GetSection(InternalApiSettings.SectionName));
 
 builder.Services.AddKeyedSingleton<PayOSClient>(ServiceKeys.PayOS.Checkout, (sp, _) =>
@@ -435,6 +437,9 @@ builder.Services.AddScoped<IRecorderService, RecorderService>();
 builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService>();
 builder.Services.AddScoped<IRecorderParentReportService, RecorderParentReportService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
+builder.Services.AddScoped<ITopiShadowJob, TopiShadowJob>();
+builder.Services.AddScoped<ITopiShadowTrigger, TopiShadowTrigger>();
+builder.Services.AddScoped<ITopiReadService, TopiReadService>();
 builder.Services.AddHostedService<MV.PresentationLayer.BackgroundServices.RecordingRelayHostedService>();
 builder.Services.AddScoped<ITutorFinanceService, TutorFinanceService>();
 // Tài khoản ngân hàng dùng chung Tutor/Parent/Student — mọi lần lưu/xoá đều cần OTP riêng
@@ -584,6 +589,16 @@ builder.Services.AddHttpClient(ServiceKeys.HttpClients.TutorAi, client =>
             "Thiếu cấu hình 'TutorAi:BaseUrl'. Hãy set qua appsettings hoặc biến môi trường.");
     client.BaseAddress = new Uri(aiSettings.BaseUrl);
     client.Timeout = TimeSpan.FromSeconds(aiSettings.StreamTimeoutSeconds > 0 ? aiSettings.StreamTimeoutSeconds : 120);
+});
+// Topi /api/v1/topi/run: một lời gọi dài (nhiều lượt model) — trần đặt bằng Topi:TimeoutSeconds trong TutorAiClient.
+builder.Services.AddHttpClient(ServiceKeys.HttpClients.TutorAiTopi, client =>
+{
+    var aiSettings = builder.Configuration.GetSection(TutorAiSettings.SectionName).Get<TutorAiSettings>();
+    if (string.IsNullOrWhiteSpace(aiSettings?.BaseUrl))
+        throw new InvalidOperationException(
+            "Thiếu cấu hình 'TutorAi:BaseUrl'. Hãy set qua appsettings hoặc biến môi trường.");
+    client.BaseAddress = new Uri(aiSettings.BaseUrl);
+    client.Timeout = Timeout.InfiniteTimeSpan;
 });
 // Zalo OA
 builder.Services.AddScoped<IZaloOAService, ZaloOAService>();
