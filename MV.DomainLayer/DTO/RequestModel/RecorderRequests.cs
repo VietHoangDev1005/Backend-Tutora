@@ -59,6 +59,13 @@ public class RecorderScheduleSlot
     /// <summary>"HH:mm"</summary>
     [Required, RegularExpression(@"^([01]\d|2[0-3]):[0-5]\d$")]
     public string End { get; set; } = null!;
+
+    /// <summary>
+    /// Khung này chỉ sinh buổi từ ngày này (giờ VN). Đặt khi gia sư dời "buổi này và các buổi sau":
+    /// các buổi trước đó giữ khung cũ. null = áp dụng theo ngày bắt đầu của cả lịch.
+    /// </summary>
+    [System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateOnly? From { get; set; }
 }
 
 /// <summary>Gia sư tạo trước một buổi dạy cho học sinh ngoài nền tảng.</summary>
@@ -72,6 +79,46 @@ public class RecorderLessonCreateRequest
 
     [StringLength(100)]
     public string? Subject { get; set; }
+}
+
+/// <summary>Gia sư điểm danh một buổi (PUT /api/recorder/lessons/{id}/attendance).</summary>
+public class RecorderAttendanceRequest
+{
+    [Required(ErrorMessage = "Chọn có mặt hoặc vắng")]
+    [RegularExpression("^(present|absent)$", ErrorMessage = "Trạng thái không hợp lệ")]
+    public string Status { get; set; } = null!;
+
+    [RegularExpression("^(cancelled|pupil_absent|forgot|battery|app_problem|other)$", ErrorMessage = "Lý do không hợp lệ")]
+    public string? Reason { get; set; }
+
+    [StringLength(300, ErrorMessage = "Ghi chú tối đa 300 ký tự")]
+    public string? Note { get; set; }
+}
+
+/// <summary>Dời một buổi (PUT /api/recorder/lessons/{id}/schedule).</summary>
+public class RecorderMoveLessonRequest
+{
+    [Required(ErrorMessage = "Thiếu giờ bắt đầu")]
+    public DateTime? ScheduledStart { get; set; }
+
+    [Required(ErrorMessage = "Thiếu giờ kết thúc")]
+    public DateTime? ScheduledEnd { get; set; }
+
+    /// <summary>this = chỉ buổi này; following = buổi này và các buổi sau.</summary>
+    [Required(ErrorMessage = "Chọn phạm vi dời")]
+    [RegularExpression("^(this|following)$", ErrorMessage = "Phạm vi không hợp lệ")]
+    public string Scope { get; set; } = null!;
+}
+
+/// <summary>Cài đặt app ghi âm (PUT /api/recorder/settings).</summary>
+public class RecorderSettingsRequest
+{
+    /// <summary>null = tắt nhắc; ngược lại 10..120 phút.</summary>
+    [Range(10, 120, ErrorMessage = "Nhắc trước 10–120 phút")]
+    public int? LessonReminderMinutes { get; set; }
+
+    /// <summary>null = giữ nguyên.</summary>
+    public bool? ReportReadyPush { get; set; }
 }
 
 /// <summary>Gia sư báo nội dung AI tạo ra bị sai / không phù hợp.</summary>

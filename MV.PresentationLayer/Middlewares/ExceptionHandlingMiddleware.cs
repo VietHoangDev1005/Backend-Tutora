@@ -96,6 +96,10 @@ namespace SP25.OJT202.AccountManagement.Presentation.Middlewares
                     statusCode = (int)HttpStatusCode.NotFound;
                     message = exception.Message;
                     break;
+                case DomainExceptions.ConflictException:
+                    statusCode = (int)HttpStatusCode.Conflict;
+                    message = exception.Message;
+                    break;
                 case DomainExceptions.BadRequestException:
                     statusCode = (int)HttpStatusCode.BadRequest;
                     message = exception.Message;

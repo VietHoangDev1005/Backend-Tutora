@@ -19,7 +19,8 @@ namespace MV.PresentationLayer.Controllers;
 public class RecorderController(
     IRecorderService service,
     IRecorderParentLinkService parentLink,
-    IRecorderParentReportService parentReports) : ControllerBase
+    IRecorderParentReportService parentReports,
+    IRecorderInsightService insights) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -79,12 +80,43 @@ public class RecorderController(
     public async Task<IActionResult> CreateLesson([FromBody] RecorderLessonCreateRequest body, CancellationToken ct) =>
         Ok(APIResponse<object>.Success(await service.CreateLessonAsync(UserId, body, ct), "Đã tạo buổi học."));
 
+    /// <summary>DELETE /api/recorder/lessons/{id}?reason=cancelled|pupil_absent|other — lý do không bắt buộc.</summary>
     [HttpDelete("lessons/{lessonId:guid}")]
-    public async Task<IActionResult> DeleteLesson(Guid lessonId, CancellationToken ct)
+    public async Task<IActionResult> DeleteLesson(Guid lessonId, [FromQuery] string? reason, CancellationToken ct)
     {
-        await service.DeleteLessonAsync(lessonId, UserId, ct);
+        await service.DeleteLessonAsync(lessonId, UserId, string.IsNullOrWhiteSpace(reason) ? null : reason.Trim(), ct);
         return Ok(APIResponse<object>.Success(new { }, "Đã xoá buổi học."));
     }
+
+    /// <summary>Điểm danh buổi đã bắt đầu / đã qua.</summary>
+    [HttpPut("lessons/{lessonId:guid}/attendance")]
+    public async Task<IActionResult> SetAttendance(Guid lessonId, [FromBody] RecorderAttendanceRequest body, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await service.SetAttendanceAsync(lessonId, UserId, body, ct), "Đã điểm danh."));
+
+    /// <summary>Dời buổi chưa ghi: scope = this | following. Trùng giờ trả 409.</summary>
+    [HttpPut("lessons/{lessonId:guid}/schedule")]
+    public async Task<IActionResult> MoveLesson(Guid lessonId, [FromBody] RecorderMoveLessonRequest body, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await service.MoveLessonAsync(lessonId, UserId, body, ct), "Đã dời buổi học."));
+
+    /// <summary>GET /api/recorder/weekly-recording?weeks=2 (1..8) — buổi đến hạn / đã ghi / dùng được theo tuần.</summary>
+    [HttpGet("weekly-recording")]
+    public async Task<IActionResult> WeeklyRecording([FromQuery] int weeks = 2, CancellationToken ct = default) =>
+        Ok(APIResponse<object>.Success(await insights.GetWeeklyRecordingAsync(UserId, weeks, ct), "Lấy số liệu ghi âm thành công."));
+
+    /// <summary>GET /api/recorder/students/{id}/journal?month=yyyy-MM — nhật ký học tập theo tháng.</summary>
+    [HttpGet("students/{studentId:guid}/journal")]
+    public async Task<IActionResult> Journal(Guid studentId, [FromQuery] string? month, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await insights.GetJournalAsync(studentId, UserId, month, ct), "Lấy nhật ký thành công."));
+
+    // ── Cài đặt ──────────────────────────────────────────────────────────────
+
+    [HttpGet("settings")]
+    public async Task<IActionResult> GetSettings(CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await insights.GetSettingsAsync(UserId, ct), "Lấy cài đặt thành công."));
+
+    [HttpPut("settings")]
+    public async Task<IActionResult> UpdateSettings([FromBody] RecorderSettingsRequest body, CancellationToken ct) =>
+        Ok(APIResponse<object>.Success(await insights.UpdateSettingsAsync(UserId, body, ct), "Đã lưu cài đặt."));
 
     /// <summary>Tạo link Mini App để phụ huynh xem báo cáo của buổi đã duyệt.</summary>
     [HttpPost("lessons/{lessonId:guid}/parent-report-link")]

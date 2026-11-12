@@ -33,6 +33,12 @@ namespace MV.DomainLayer.Exceptions
         public RecorderNotFoundException(string message) : base(message) { }
     }
 
+    /// <summary>Giờ mới của buổi trùng với buổi khác của gia sư (409).</summary>
+    public class RecorderConflictException : ConflictException
+    {
+        public RecorderConflictException(string message) : base(message) { }
+    }
+
     /// <summary>Báo cáo chưa sẵn sàng để duyệt (AI chưa xong / bản ghi đã huỷ).</summary>
     public class RecorderNotReadyException : BadRequestException
     {

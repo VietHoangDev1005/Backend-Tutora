@@ -11,7 +11,7 @@ using MV.DomainLayer.Helpers;
 namespace MV.ApplicationLayer.BackgroundJobs;
 
 /// <summary>
-/// Tính chỉ số score B v0 (<see cref="RecorderLessonMetricsCalculator"/>) cho mọi buổi đã có transcript
+/// Tính chỉ số score B (<see cref="RecorderLessonMetricsCalculator"/>) cho mọi buổi đã có transcript
 /// mà chưa có chỉ số, hoặc chỉ số thuộc phiên bản cũ. Chạy mỗi 30 phút; lượt đầu cũng tính bù
 /// các transcript cũ. Mỗi lượt tối đa 100 buổi.
 /// </summary>
@@ -85,7 +85,7 @@ public class RecorderLessonMetricsJob(IServiceProvider sp, ILogger<RecorderLesso
             }
         }
 
-        if (done > 0) logger.LogInformation("Đã tính chỉ số score B v0 cho {Count} buổi.", done);
+        if (done > 0) logger.LogInformation("Đã tính chỉ số {Version} cho {Count} buổi.", version, done);
         return done;
     }
 }

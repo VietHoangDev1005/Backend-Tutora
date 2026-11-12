@@ -5,7 +5,8 @@ using MV.DomainLayer.Entities;
 namespace MV.ApplicationLayer.Services;
 
 /// <summary>
-/// Score B v0: các chỉ số đếm được từ transcript đã ẩn danh, tính bằng code, không dùng model
+/// Score B (v1 từ 2026-11-13: thêm số câu hỏi của gia sư, thời gian chờ sau câu hỏi, quãng học sinh im lặng):
+/// các chỉ số đếm được từ transcript đã ẩn danh, tính bằng code, không dùng model
 /// (kế hoạch chất lượng buổi học, toptutor-main 60-output/specs/lesson-quality-plan.md, "script before model").
 ///
 /// Giới hạn v0:
@@ -14,7 +15,22 @@ namespace MV.ApplicationLayer.Services;
 /// </summary>
 public static partial class RecorderLessonMetricsCalculator
 {
-    public const string Version = "score-b-v0";
+    public const string Version = "score-b-v1";
+
+    /// <summary>Chỉ tính thời gian chờ khi học sinh trả lời trong khoảng này (giây).</summary>
+    public const int MaxWaitSec = 60;
+
+    /// <summary>Cần ít nhất ngần này mẫu mới trả về thời gian chờ trung bình.</summary>
+    public const int MinWaitSamples = 3;
+
+    /// <summary>Quãng không có lượt nói của học sinh dài từ ngần này (giây) trở lên thì báo.</summary>
+    public const int QuietStretchSec = 8 * 60;
+
+    public const int MaxQuietStretches = 3;
+
+    public sealed record QuietStretch(int FromMin, int ToMin);
+
+    private static readonly JsonSerializerOptions WebJson = new(JsonSerializerDefaults.Web);
 
     /// <summary>Số lượt tối thiểu để xét độ đều của khoảng cách.</summary>
     public const int MinSegmentsForGapCheck = 20;
@@ -110,8 +126,83 @@ public static partial class RecorderLessonMetricsCalculator
             Transcriptminutes = minutes,
             Wordsperminute = wpm,
             Gapcv = cv is { } g ? Math.Round((decimal)g, 4) : null,
-            Suspectnonverbatim = suspect
+            Suspectnonverbatim = suspect,
+            Tutorquestions = CountTutorQuestions(segments),
+            Avgwaitafterquestionsec = AverageWaitAfterQuestion(segments),
+            Studentquietstretches = SerializeQuietStretches(StudentQuietStretches(segments))
         };
+    }
+
+    public static bool IsQuestion(Segment s) =>
+        s.Speaker == "tutor" && s.Text.Trim().EndsWith('?') && !s.Text.Trim().EndsWith("[?]", StringComparison.Ordinal);
+
+    /// <summary>Lượt nói của gia sư kết thúc bằng "?" (sau khi bỏ khoảng trắng; dấu chưa rõ "[?]" không tính).</summary>
+    public static int CountTutorQuestions(IReadOnlyList<Segment> segments) => segments.Count(IsQuestion);
+
+    /// <summary>
+    /// Trung bình (mốc bắt đầu lượt kế tiếp của học sinh − mốc bắt đầu câu hỏi), chỉ khi lượt kế tiếp là của
+    /// học sinh và cách dưới <see cref="MaxWaitSec"/> giây. Null khi ít hơn <see cref="MinWaitSamples"/> mẫu.
+    /// </summary>
+    public static decimal? AverageWaitAfterQuestion(IReadOnlyList<Segment> segments)
+    {
+        var samples = new List<int>();
+        for (var i = 0; i + 1 < segments.Count; i++)
+        {
+            if (!IsQuestion(segments[i])) continue;
+            var next = segments[i + 1];
+            if (next.Speaker != "student") continue;
+            var wait = next.Start - segments[i].Start;
+            if (wait >= 0 && wait < MaxWaitSec) samples.Add(wait);
+        }
+        if (samples.Count < MinWaitSamples) return null;
+        return Math.Round((decimal)samples.Average(), 2);
+    }
+
+    /// <summary>
+    /// Quãng ≥ <see cref="QuietStretchSec"/> giây không có lượt nói nào của học sinh, tính trên trục từ 0 tới mốc
+    /// bắt đầu lượt nói cuối cùng. Dài nhất trước, tối đa <see cref="MaxQuietStretches"/>.
+    /// </summary>
+    public static List<QuietStretch> StudentQuietStretches(IReadOnlyList<Segment> segments)
+    {
+        if (segments.Count == 0) return new();
+        var end = segments.Max(s => s.Start);
+        var marks = new List<int> { 0 };
+        marks.AddRange(segments.Where(s => s.Speaker == "student").Select(s => s.Start).OrderBy(x => x));
+        marks.Add(end);
+
+        var gaps = new List<(int From, int To)>();
+        for (var i = 1; i < marks.Count; i++)
+        {
+            var from = marks[i - 1];
+            var to = marks[i];
+            if (to - from >= QuietStretchSec) gaps.Add((from, to));
+        }
+
+        return gaps
+            .OrderByDescending(g => g.To - g.From)
+            .ThenBy(g => g.From)
+            .Take(MaxQuietStretches)
+            .Select(g => new QuietStretch(
+                (int)Math.Round(g.From / 60d, MidpointRounding.AwayFromZero),
+                (int)Math.Round(g.To / 60d, MidpointRounding.AwayFromZero)))
+            .ToList();
+    }
+
+    public static string SerializeQuietStretches(List<QuietStretch> stretches) =>
+        JsonSerializer.Serialize(stretches, WebJson);
+
+    /// <summary>Đọc lại cột student_quiet_stretches; null khi chưa tính (dòng v0) hoặc JSON hỏng.</summary>
+    public static List<QuietStretch>? ParseQuietStretches(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<List<QuietStretch>>(json, WebJson);
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
     }
 
     /// <summary>Độ lệch chuẩn / trung bình của khoảng cách giữa các mốc bắt đầu lượt nói liên tiếp.</summary>
