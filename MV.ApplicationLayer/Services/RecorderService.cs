@@ -146,12 +146,15 @@ public class RecorderService(IAppDbContext db, IAppRecordingStorage storage) : I
                 Lesson = l,
                 StudentName = l.Student != null ? l.Student.Fullname
                     : l.ClassSession != null && l.ClassSession.Student != null ? l.ClassSession.Student.Fullname : null,
-                Grade = l.Student != null ? l.Student.Grade : null
+                Grade = l.Student != null ? l.Student.Grade : null,
+                MovedFromStart = l.Movedfromlessonid == null ? null
+                    : db.RecorderLessons.Where(o => o.Lessonid == l.Movedfromlessonid)
+                        .Select(o => o.Scheduledstart).FirstOrDefault()
             })
             .Take(500)
             .ToListAsync(ct);
 
-        return rows.Select(r => ToResponse(r.Lesson, r.StudentName, r.Grade)).ToList();
+        return rows.Select(r => ToResponse(r.Lesson, r.StudentName, r.Grade, r.MovedFromStart)).ToList();
     }
 
     public async Task<RecorderLessonResponse> CreateLessonAsync(string tutorId, RecorderLessonCreateRequest request, CancellationToken ct = default)
@@ -179,16 +182,319 @@ public class RecorderService(IAppDbContext db, IAppRecordingStorage storage) : I
         return ToResponse(lesson, s.Fullname, s.Grade);
     }
 
-    public async Task DeleteLessonAsync(Guid lessonId, string tutorId, CancellationToken ct = default)
+    public async Task DeleteLessonAsync(Guid lessonId, string tutorId, string? reason = null, CancellationToken ct = default)
     {
-        var lesson = await db.RecorderLessons.FirstOrDefaultAsync(l => l.Lessonid == lessonId && l.Tutorid == tutorId, ct)
-            ?? throw new RecorderNotFoundException("Không tìm thấy buổi học.");
+        if (reason != null && !RecorderCancelReason.TutorChoices.Contains(reason))
+            throw new RecorderNotReadyException("Lý do huỷ không hợp lệ.");
+        var lesson = await LoadLessonAsync(lessonId, tutorId, ct);
         if (lesson.Status != SessionRecordingStatus.Scheduled)
             throw new RecorderNotReadyException("Buổi đã có bản ghi, không xoá được. Hãy huỷ bản ghi thay vì xoá buổi.");
         // Đánh dấu huỷ thay vì xoá dòng: nếu xoá, lần sinh lịch sau sẽ tạo lại đúng buổi đó.
         lesson.Status = SessionRecordingStatus.Discarded;
+        lesson.Cancelreason = reason;
         lesson.Updatedat = TimeZoneHelper.UtcNow;
         await db.SaveChangesAsync(ct);
+    }
+
+    // ── Điểm danh ────────────────────────────────────────────────────────────
+
+    public async Task<RecorderLessonResponse> SetAttendanceAsync(
+        Guid lessonId, string tutorId, RecorderAttendanceRequest request, CancellationToken ct = default)
+    {
+        if (!RecorderAttendance.All.Contains(request.Status))
+            throw new RecorderNotReadyException("Trạng thái điểm danh không hợp lệ.");
+        if (request.Reason != null && !RecorderAbsenceReason.All.Contains(request.Reason))
+            throw new RecorderNotReadyException("Lý do không hợp lệ.");
+        var note = Clean(request.Note);
+        if (note is { Length: > MaxAttendanceNoteLength })
+            throw new RecorderNotReadyException($"Ghi chú tối đa {MaxAttendanceNoteLength} ký tự.");
+
+        var lesson = await LoadLessonAsync(lessonId, tutorId, ct);
+        if (lesson.Status == SessionRecordingStatus.Discarded)
+            throw new RecorderNotReadyException("Buổi đã huỷ, không điểm danh được.");
+
+        var now = TimeZoneHelper.UtcNow;
+        var started = lesson.Startedat != null || (lesson.Scheduledstart is DateTime st && st <= now);
+        if (!started)
+            throw new RecorderNotReadyException("Buổi chưa diễn ra, chưa điểm danh được.");
+        if (RecorderLessonRules.HasRecording(lesson) && request.Status == RecorderAttendance.Absent)
+            throw new RecorderNotReadyException("Buổi đã có bản ghi nên luôn tính là có mặt.");
+
+        var absent = request.Status == RecorderAttendance.Absent;
+        lesson.Attendance = request.Status;
+        lesson.Absencereason = absent ? request.Reason : null;
+        lesson.Attendancenote = note;
+        lesson.Attendanceat = now;
+        lesson.Updatedat = now;
+        await db.SaveChangesAsync(ct);
+        return await BuildLessonResponseAsync(lesson, ct);
+    }
+
+    // ── Dời buổi ─────────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// Dời một buổi chưa ghi. "this": buổi gốc chuyển discarded (cancel_reason = moved, giữ dòng để
+    /// job sinh lịch không tạo lại) và thêm buổi mới trỏ về buổi gốc. "following": đổi khung giờ hằng
+    /// tuần sinh ra buổi này, sinh lại các buổi chưa ghi từ ngày của buổi này trở đi.
+    /// </summary>
+    public async Task<RecorderLessonResponse> MoveLessonAsync(
+        Guid lessonId, string tutorId, RecorderMoveLessonRequest request, CancellationToken ct = default)
+    {
+        if (request.ScheduledStart is not DateTime rs || request.ScheduledEnd is not DateTime re)
+            throw new RecorderNotReadyException("Thiếu giờ bắt đầu hoặc giờ kết thúc.");
+        if (request.Scope is not (RecorderMoveScope.This or RecorderMoveScope.Following))
+            throw new RecorderNotReadyException("Phạm vi dời không hợp lệ.");
+        // Lịch tính theo phút: bỏ giây để khớp với buổi sinh từ thời khoá biểu.
+        var newStart = TruncateToMinute(ToUtc(rs));
+        var newEnd = TruncateToMinute(ToUtc(re));
+        if (newEnd <= newStart)
+            throw new RecorderNotReadyException("Giờ kết thúc phải sau giờ bắt đầu.");
+        if (newEnd - newStart > MaxLessonLength)
+            throw new RecorderNotReadyException("Một buổi học tối đa 12 giờ.");
+
+        var lesson = await LoadLessonAsync(lessonId, tutorId, ct);
+        if (lesson.Status != SessionRecordingStatus.Scheduled)
+            throw new RecorderNotReadyException("Chỉ dời được buổi chưa ghi âm.");
+        var now = TimeZoneHelper.UtcNow;
+        if (lesson.Scheduledstart is not DateTime originalStart || originalStart <= now)
+            throw new RecorderNotReadyException("Chỉ dời được buổi chưa bắt đầu.");
+        if (newStart <= now)
+            throw new RecorderNotReadyException("Giờ mới phải sau thời điểm hiện tại.");
+        if (lesson.Studentid is not Guid studentId)
+            throw new RecorderNotReadyException("Buổi có booking chỉ dời được qua đề xuất đổi lịch.");
+
+        return request.Scope == RecorderMoveScope.This
+            ? await MoveThisAsync(lesson, studentId, newStart, newEnd, ct)
+            : await MoveFollowingAsync(lesson, studentId, originalStart, newStart, newEnd, ct);
+    }
+
+    private async Task<RecorderLessonResponse> MoveThisAsync(
+        RecorderLesson lesson, Guid studentId, DateTime newStart, DateTime newEnd, CancellationToken ct)
+    {
+        await EnsureNoOverlapAsync(lesson.Tutorid, newStart, newEnd, [lesson.Lessonid], ct);
+
+        // Unique index (student_id, scheduled_start) tính cả dòng đã huỷ: dùng lại dòng đó nếu nó chưa từng ghi.
+        var sameSlot = await db.RecorderLessons.FirstOrDefaultAsync(
+            l => l.Studentid == studentId && l.Scheduledstart == newStart && l.Lessonid != lesson.Lessonid, ct);
+        if (sameSlot != null && !IsRevivable(sameSlot))
+            throw new RecorderConflictException("Giờ này trùng một buổi khác của học sinh. Chọn giờ khác.");
+
+        var now = TimeZoneHelper.UtcNow;
+        lesson.Status = SessionRecordingStatus.Discarded;
+        lesson.Cancelreason = RecorderCancelReason.Moved;
+        lesson.Updatedat = now;
+
+        RecorderLesson moved;
+        if (sameSlot != null)
+        {
+            moved = sameSlot;
+            Revive(moved, newEnd, lesson.Subject, now);
+            // Dời về đúng buổi gốc: không còn là buổi "được dời" nữa.
+            moved.Movedfromlessonid = lesson.Movedfromlessonid == moved.Lessonid ? null : lesson.Lessonid;
+        }
+        else
+        {
+            moved = new RecorderLesson
+            {
+                Lessonid = Guid.NewGuid(),
+                Tutorid = lesson.Tutorid,
+                Studentid = studentId,
+                Scheduledstart = newStart,
+                Scheduledend = newEnd,
+                Subject = lesson.Subject,
+                Status = SessionRecordingStatus.Scheduled,
+                Aistatus = RecorderAiStatus.None,
+                Movedfromlessonid = lesson.Lessonid,
+                Createdat = now,
+                Updatedat = now
+            };
+            db.RecorderLessons.Add(moved);
+        }
+        await db.SaveChangesAsync(ct);
+        return await BuildLessonResponseAsync(moved, ct);
+    }
+
+    private async Task<RecorderLessonResponse> MoveFollowingAsync(
+        RecorderLesson lesson, Guid studentId, DateTime originalStart, DateTime newStart, DateTime newEnd,
+        CancellationToken ct)
+    {
+        var student = await LoadStudentAsync(studentId, lesson.Tutorid, ct);
+        var slots = ParseSchedule(student.Schedule);
+
+        // Buổi đã dời lẻ trước đó: tìm khung theo giờ của buổi gốc.
+        var matchStart = originalStart;
+        if (lesson.Movedfromlessonid is Guid sourceId)
+        {
+            var sourceStart = await db.RecorderLessons.Where(l => l.Lessonid == sourceId)
+                .Select(l => l.Scheduledstart).FirstOrDefaultAsync(ct);
+            if (sourceStart is DateTime ss) matchStart = ss;
+        }
+        var matchVn = TimeZoneHelper.ToVietnamTime(matchStart);
+        var matchHm = matchVn.ToString("HH:mm");
+        var slotIndex = slots.FindIndex(x => x.DayOfWeek == VnDayOfWeek(matchVn) && x.Start == matchHm);
+        if (slotIndex < 0)
+            throw new RecorderNotReadyException("Buổi này không thuộc lịch hằng tuần. Hãy chọn dời chỉ buổi này.");
+
+        var newStartVn = TimeZoneHelper.ToVietnamTime(newStart);
+        var newEndVn = TimeZoneHelper.ToVietnamTime(newEnd);
+        if (DateOnly.FromDateTime(newEndVn) != DateOnly.FromDateTime(newStartVn))
+            throw new RecorderNotReadyException("Buổi học phải kết thúc trong cùng ngày.");
+
+        // Từ ngày của buổi này (hoặc ngày mới nếu dời lên sớm hơn) trở đi; buổi trước đó giữ nguyên.
+        var cutoffDay = DateOnly.FromDateTime(TimeZoneHelper.ToVietnamTime(originalStart));
+        var newDay = DateOnly.FromDateTime(newStartVn);
+        if (newDay < cutoffDay) cutoffDay = newDay;
+
+        var newSlots = slots.Select((x, i) => i != slotIndex ? x : new RecorderScheduleSlot
+        {
+            DayOfWeek = VnDayOfWeek(newStartVn),
+            Start = newStartVn.ToString("HH:mm"),
+            End = newEndVn.ToString("HH:mm"),
+            From = cutoffDay
+        }).ToList();
+
+        try
+        {
+            await ValidateScheduleAsync(lesson.Tutorid, studentId, newSlots, cutoffDay, student.Scheduleuntil, ct);
+        }
+        catch (RecorderNotReadyException ex)
+        {
+            throw new RecorderConflictException(ex.Message);
+        }
+
+        var now = TimeZoneHelper.UtcNow;
+        var cutoffUtc = VnToUtc(cutoffDay, TimeOnly.MinValue);
+        if (cutoffUtc < now) cutoffUtc = now;
+        // Buổi đã dời lẻ (moved_from) sau ngày này là quyết định riêng của gia sư: giữ lại.
+        var lessonId = lesson.Lessonid;
+        var stale = await db.RecorderLessons
+            .Where(l => l.Studentid == studentId
+                && l.Status == SessionRecordingStatus.Scheduled
+                && ((l.Scheduledstart >= cutoffUtc && l.Movedfromlessonid == null) || l.Lessonid == lessonId))
+            .ToListAsync(ct);
+        var staleIds = stale.Select(l => l.Lessonid).ToHashSet();
+        await EnsureNoOverlapAsync(lesson.Tutorid, newStart, newEnd, staleIds, ct);
+
+        var sameSlot = await db.RecorderLessons.FirstOrDefaultAsync(
+            l => l.Studentid == studentId && l.Scheduledstart == newStart && !staleIds.Contains(l.Lessonid), ct);
+        if (sameSlot != null && !IsRevivable(sameSlot))
+            throw new RecorderConflictException("Giờ này trùng một buổi khác của học sinh. Chọn giờ khác.");
+
+        db.RecorderLessons.RemoveRange(stale);
+        student.Schedule = JsonSerializer.Serialize(
+            newSlots.OrderBy(x => x.DayOfWeek).ThenBy(x => x.Start).ToList(), ScheduleJson);
+        student.Updatedat = now;
+        await db.SaveChangesAsync(ct);
+
+        var until = now.AddDays(DefaultAheadDays);
+        if (newEnd.AddDays(1) > until) until = newEnd.AddDays(1);
+        await GenerateForStudentAsync(student, until, ct);
+
+        var result = await db.RecorderLessons.FirstOrDefaultAsync(
+            l => l.Studentid == studentId && l.Scheduledstart == newStart, ct);
+        if (result == null)
+        {
+            // Ngoài khoảng ngày của lịch (vd sau ngày kết thúc): vẫn tạo đúng buổi gia sư vừa chọn.
+            result = new RecorderLesson
+            {
+                Lessonid = Guid.NewGuid(),
+                Tutorid = lesson.Tutorid,
+                Studentid = studentId,
+                Scheduledstart = newStart,
+                Scheduledend = newEnd,
+                Subject = lesson.Subject,
+                Status = SessionRecordingStatus.Scheduled,
+                Aistatus = RecorderAiStatus.None,
+                Createdat = now,
+                Updatedat = now
+            };
+            db.RecorderLessons.Add(result);
+            await db.SaveChangesAsync(ct);
+        }
+        else if (result.Status == SessionRecordingStatus.Discarded)
+        {
+            Revive(result, newEnd, lesson.Subject, now);
+            await db.SaveChangesAsync(ct);
+        }
+        return await BuildLessonResponseAsync(result, ct);
+    }
+
+    /// <summary>Giờ mới không được chồng lên buổi chưa huỷ nào khác của gia sư (409).</summary>
+    private async Task EnsureNoOverlapAsync(
+        string tutorId, DateTime start, DateTime end, IReadOnlyCollection<Guid> exclude, CancellationToken ct)
+    {
+        var clashes = await db.RecorderLessons
+            .Where(l => l.Tutorid == tutorId
+                && l.Status != SessionRecordingStatus.Discarded
+                && l.Scheduledstart != null
+                && l.Scheduledstart < end
+                && (l.Scheduledend > start || l.Scheduledstart >= start))
+            .Select(l => new
+            {
+                l.Lessonid,
+                l.Scheduledstart,
+                Name = l.Student != null ? l.Student.Fullname
+                    : l.ClassSession != null && l.ClassSession.Student != null ? l.ClassSession.Student.Fullname : null
+            })
+            .ToListAsync(ct);
+        var clash = clashes.Where(c => !exclude.Contains(c.Lessonid)).OrderBy(c => c.Scheduledstart).FirstOrDefault();
+        if (clash == null) return;
+        var at = TimeZoneHelper.ToVietnamTime(clash.Scheduledstart!.Value);
+        throw new RecorderConflictException(
+            $"Trùng giờ với buổi của {clash.Name ?? "học sinh khác"} lúc {at:HH\\:mm} ngày {at:dd/MM}.");
+    }
+
+    /// <summary>Dòng đã huỷ, chưa từng ghi âm: dùng lại được cho buổi mới cùng giờ.</summary>
+    private static bool IsRevivable(RecorderLesson l) =>
+        l.Status == SessionRecordingStatus.Discarded && l.Storagekey == null && l.Startedat == null;
+
+    private static void Revive(RecorderLesson l, DateTime end, string? subject, DateTime now)
+    {
+        l.Status = SessionRecordingStatus.Scheduled;
+        l.Scheduledend = end;
+        l.Subject = subject ?? l.Subject;
+        l.Cancelreason = null;
+        l.Attendance = null;
+        l.Absencereason = null;
+        l.Attendancenote = null;
+        l.Attendanceat = null;
+        l.Remindedat = null;
+        l.Updatedat = now;
+    }
+
+    private const int MaxAttendanceNoteLength = 300;
+    private static readonly TimeSpan MaxLessonLength = TimeSpan.FromHours(12);
+
+    private static DateTime TruncateToMinute(DateTime d) =>
+        new(d.Ticks - d.Ticks % TimeSpan.TicksPerMinute, d.Kind);
+
+    private static int VnDayOfWeek(DateTime vn) => vn.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)vn.DayOfWeek;
+
+    private async Task<RecorderLesson> LoadLessonAsync(Guid lessonId, string tutorId, CancellationToken ct) =>
+        await db.RecorderLessons.FirstOrDefaultAsync(l => l.Lessonid == lessonId && l.Tutorid == tutorId, ct)
+        ?? throw new RecorderNotFoundException("Không tìm thấy buổi học.");
+
+    private async Task<RecorderLessonResponse> BuildLessonResponseAsync(RecorderLesson l, CancellationToken ct)
+    {
+        string? name = null;
+        short? grade = null;
+        if (l.Studentid is Guid sid)
+        {
+            var s = await db.RecorderStudents.Where(x => x.Studentid == sid)
+                .Select(x => new { x.Fullname, x.Grade }).FirstOrDefaultAsync(ct);
+            name = s?.Fullname;
+            grade = s?.Grade;
+        }
+        else if (l.Classsessionid is int cs)
+        {
+            name = await db.ClassSessions.Where(x => x.Classsessionid == cs)
+                .Select(x => x.Student != null ? x.Student.Fullname : null).FirstOrDefaultAsync(ct);
+        }
+        DateTime? movedFromStart = null;
+        if (l.Movedfromlessonid is Guid mf)
+            movedFromStart = await db.RecorderLessons.Where(x => x.Lessonid == mf)
+                .Select(x => x.Scheduledstart).FirstOrDefaultAsync(ct);
+        return ToResponse(l, name, grade, movedFromStart);
     }
 
     // ── Thời khoá biểu ───────────────────────────────────────────────────────
@@ -354,7 +660,7 @@ public class RecorderService(IAppDbContext db, IAppRecordingStorage storage) : I
         for (var day = fromDay; day <= untilDay; day = day.AddDays(1))
         {
             var dow = day.DayOfWeek == DayOfWeek.Sunday ? 7 : (int)day.DayOfWeek;
-            foreach (var slot in slots.Where(x => x.DayOfWeek == dow))
+            foreach (var slot in slots.Where(x => x.DayOfWeek == dow && (x.From == null || x.From <= day)))
             {
                 if (!TryParseTime(slot.Start, out var st) || !TryParseTime(slot.End, out var en)) continue;
                 var startUtc = VnToUtc(day, st);
@@ -517,8 +823,12 @@ public class RecorderService(IAppDbContext db, IAppRecordingStorage storage) : I
         CreatedAt = s.Createdat
     };
 
-    private static RecorderLessonResponse ToResponse(RecorderLesson l, string? studentName, short? grade) => new()
+    internal static RecorderLessonResponse ToResponse(
+        RecorderLesson l, string? studentName, short? grade, DateTime? movedFromStart = null)
     {
+        var (attendance, source, absenceReason) = RecorderLessonRules.AttendanceOf(l);
+        return new RecorderLessonResponse
+        {
         LessonId = l.Lessonid,
         StudentId = l.Studentid,
         ClassSessionId = l.Classsessionid,
@@ -533,6 +843,12 @@ public class RecorderService(IAppDbContext db, IAppRecordingStorage storage) : I
         StartedAt = l.Startedat,
         ApprovedAt = l.Approvedat,
         DeliveryChannel = l.Deliverychannel,
-        DeliveryStatus = l.Deliverystatus
-    };
+        DeliveryStatus = l.Deliverystatus,
+        Attendance = attendance,
+        AttendanceSource = source,
+        AbsenceReason = absenceReason,
+        MovedFromStart = movedFromStart,
+        CancelReason = l.Cancelreason
+        };
+    }
 }

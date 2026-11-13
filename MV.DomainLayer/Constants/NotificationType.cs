@@ -89,6 +89,9 @@ public static class NotificationType
     /// <summary>Không gửi được báo cáo buổi học (ghi âm từ app) tới Zalo phụ huynh — gia sư cần tự
     /// gửi qua Zalo. Referenceid = recorder lesson_id.</summary>
     public const string RecorderReportDeliveryFailed = "recorder_report_delivery_failed";
+    /// <summary>Sắp đến giờ một buổi học ngoài nền tảng (app ghi âm) — nhắc gia sư bấm ghi âm.
+    /// Referenceid = recorder lesson_id.</summary>
+    public const string RecorderLessonReminder = "recorder_lesson_reminder";
     /// <summary>Buổi học bị ngắt giữa chừng, đã tạo buổi phụ để học tiếp trong ngày.
     /// Referenceid = classSessionId của BUỔI PHỤ (không phải buổi gốc).</summary>
     public const string LessonContinuationCreated = "lesson_continuation_created";

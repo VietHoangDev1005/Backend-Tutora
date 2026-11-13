@@ -143,3 +143,54 @@ public static class RecorderTranscriptStatus
     /// <summary>File đã xoá theo hạn lưu trữ transcript.</summary>
     public const string Deleted = "deleted";
 }
+
+/// <summary>Điểm danh buổi học (recorder.lessons.attendance).</summary>
+public static class RecorderAttendance
+{
+    public const string Present = "present";
+    public const string Absent = "absent";
+
+    public static readonly string[] All = [Present, Absent];
+}
+
+/// <summary>Nguồn của điểm danh trả về app.</summary>
+public static class RecorderAttendanceSource
+{
+    /// <summary>Tự động: buổi có bản ghi.</summary>
+    public const string Recording = "recording";
+    /// <summary>Gia sư tự đánh dấu.</summary>
+    public const string Tutor = "tutor";
+}
+
+/// <summary>Lý do vắng / không ghi âm (recorder.lessons.absence_reason).</summary>
+public static class RecorderAbsenceReason
+{
+    public const string Cancelled = "cancelled";
+    public const string PupilAbsent = "pupil_absent";
+    public const string Forgot = "forgot";
+    public const string Battery = "battery";
+    public const string AppProblem = "app_problem";
+    public const string Other = "other";
+
+    public static readonly string[] All = [Cancelled, PupilAbsent, Forgot, Battery, AppProblem, Other];
+}
+
+/// <summary>Lý do huỷ buổi (recorder.lessons.cancel_reason).</summary>
+public static class RecorderCancelReason
+{
+    /// <summary>Buổi gốc đã được dời sang giờ khác (đặt bởi backend).</summary>
+    public const string Moved = "moved";
+    public const string Cancelled = "cancelled";
+    public const string PupilAbsent = "pupil_absent";
+    public const string Other = "other";
+
+    /// <summary>Giá trị gia sư được gửi khi huỷ buổi.</summary>
+    public static readonly string[] TutorChoices = [Cancelled, PupilAbsent, Other];
+}
+
+/// <summary>Phạm vi dời buổi.</summary>
+public static class RecorderMoveScope
+{
+    public const string This = "this";
+    public const string Following = "following";
+}

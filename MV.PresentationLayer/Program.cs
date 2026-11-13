@@ -432,6 +432,7 @@ builder.Services.AddScoped<IAgentReadService, AgentReadService>();
 // MCP (/mcp) cho agent ở máy khác: cùng dữ liệu với /api/agent/recorder/*.
 builder.Services.AddAgentMcp();
 builder.Services.AddScoped<IRecorderService, RecorderService>();
+builder.Services.AddScoped<IRecorderInsightService, RecorderInsightService>();
 builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService>();
 builder.Services.AddScoped<IRecorderParentReportService, RecorderParentReportService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
@@ -605,6 +606,7 @@ if (builder.Configuration.GetValue(RecorderRetention.AudioDeletionEnabledKey, tr
     builder.Services.AddHostedService<RecorderAudioRetentionJob>();
 builder.Services.AddHostedService<RecorderReportDeliveryJob>();
 builder.Services.AddHostedService<RecorderLessonMetricsJob>();
+builder.Services.AddHostedService<RecorderLessonReminderJob>();
 builder.Services.AddHostedService<RecorderTranscriptBatchJob>();
 builder.Services.AddHostedService<AccountDeletionPurgeJob>();
 builder.Services.AddHostedService<PaymentRequestReconciliationJob>();

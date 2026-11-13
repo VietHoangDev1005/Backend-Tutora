@@ -22,7 +22,7 @@ namespace MV.PresentationLayer.Controllers;
 [ApiController]
 [Route("api/recording/app")]
 [Authorize(Roles = UserRole.Tutor)]
-public class AppRecordingController(IAppRecordingService service) : ControllerBase
+public class AppRecordingController(IAppRecordingService service, IRecorderInsightService insights) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -80,6 +80,14 @@ public class AppRecordingController(IAppRecordingService service) : ControllerBa
     {
         var result = await service.GetAsync(recordingId, UserId, ct);
         return Ok(APIResponse<object>.Success(result, "Lấy trạng thái bản ghi thành công."));
+    }
+
+    /// <summary>GET /api/recording/app/{lessonId}/insights — chỉ số buổi học tính từ transcript.</summary>
+    [HttpGet("{lessonId:guid}/insights")]
+    public async Task<IActionResult> Insights(Guid lessonId, CancellationToken ct)
+    {
+        var result = await insights.GetLessonInsightsAsync(lessonId, UserId, ct);
+        return Ok(APIResponse<object>.Success(result, "Lấy chỉ số buổi học thành công."));
     }
 
     /// <summary>

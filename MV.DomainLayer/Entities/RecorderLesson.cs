@@ -77,6 +77,22 @@ public class RecorderLesson
     public DateTime? Audiodeletedat { get; set; }
 
     public string? Errormessage { get; set; }
+
+    /// <summary>Điểm danh do gia sư ghi: present | absent (xem <see cref="Constants.RecorderAttendance"/>).
+    /// Buổi có bản ghi luôn tính là có mặt, không cần cột này.</summary>
+    public string? Attendance { get; set; }
+    /// <summary>Lý do vắng / không ghi âm (xem <see cref="Constants.RecorderAbsenceReason"/>).</summary>
+    public string? Absencereason { get; set; }
+    public string? Attendancenote { get; set; }
+    public DateTime? Attendanceat { get; set; }
+
+    /// <summary>Buổi này được tạo khi gia sư dời buổi gốc ("chỉ buổi này").</summary>
+    public Guid? Movedfromlessonid { get; set; }
+    /// <summary>Lý do huỷ buổi (xem <see cref="Constants.RecorderCancelReason"/>).</summary>
+    public string? Cancelreason { get; set; }
+    /// <summary>Job nhắc giờ học đã gửi nhắc cho buổi này.</summary>
+    public DateTime? Remindedat { get; set; }
+
     public DateTime Createdat { get; set; }
     public DateTime Updatedat { get; set; }
 

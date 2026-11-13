@@ -46,6 +46,106 @@ public class RecorderLessonResponse
     public DateTime? ApprovedAt { get; set; }
     public string? DeliveryChannel { get; set; }
     public string? DeliveryStatus { get; set; }
+
+    /// <summary>present | absent | null. Buổi có bản ghi luôn là present.</summary>
+    public string? Attendance { get; set; }
+    /// <summary>recording (tự động, có bản ghi) | tutor | null.</summary>
+    public string? AttendanceSource { get; set; }
+    /// <summary>Xem RecorderAbsenceReason; chỉ có khi Attendance = absent.</summary>
+    public string? AbsenceReason { get; set; }
+    /// <summary>Giờ bắt đầu của buổi gốc khi buổi này được tạo do dời buổi.</summary>
+    public DateTime? MovedFromStart { get; set; }
+    public string? CancelReason { get; set; }
+}
+
+/// <summary>Chỉ số buổi học từ transcript (GET /api/recording/app/{lessonId}/insights).</summary>
+public class RecorderLessonInsightsResponse
+{
+    public Guid LessonId { get; set; }
+    /// <summary>false khi chưa có transcript + chỉ số; các field khác null.</summary>
+    public bool Available { get; set; }
+    public string? MetricsVersion { get; set; }
+    public int? MinutesRecorded { get; set; }
+    public int? MinutesPlanned { get; set; }
+    public bool? BothVoices { get; set; }
+    public decimal? StudentTalkShare { get; set; }
+    public int? TutorTurns { get; set; }
+    public int? StudentTurns { get; set; }
+    public int? TutorQuestions { get; set; }
+    public decimal? AvgWaitAfterQuestionSec { get; set; }
+    public List<RecorderQuietStretchResponse>? StudentQuietStretches { get; set; }
+    public int? UnclearMarks { get; set; }
+}
+
+public class RecorderQuietStretchResponse
+{
+    public int FromMin { get; set; }
+    public int ToMin { get; set; }
+}
+
+/// <summary>Chất lượng ghi âm theo tuần (GET /api/recorder/weekly-recording).</summary>
+public class RecorderWeeklyRecordingResponse
+{
+    public List<RecorderWeeklyRecordingWeek> Weeks { get; set; } = new();
+    public List<RecorderMissingRecording> Missing { get; set; } = new();
+}
+
+public class RecorderWeeklyRecordingWeek
+{
+    /// <summary>Thứ Hai đầu tuần, giờ VN (yyyy-MM-dd).</summary>
+    public string WeekStart { get; set; } = string.Empty;
+    public int LessonsDue { get; set; }
+    public int Recorded { get; set; }
+    public int Usable { get; set; }
+    public decimal? AvgStudentTalkShare { get; set; }
+}
+
+public class RecorderMissingRecording
+{
+    public Guid LessonId { get; set; }
+    public Guid? StudentId { get; set; }
+    public string StudentName { get; set; } = string.Empty;
+    public DateTime? ScheduledStart { get; set; }
+    public string? Attendance { get; set; }
+    public string? AbsenceReason { get; set; }
+}
+
+/// <summary>Cài đặt app ghi âm của gia sư.</summary>
+public class RecorderSettingsResponse
+{
+    /// <summary>null = tắt nhắc; ngược lại 10..120.</summary>
+    public int? LessonReminderMinutes { get; set; }
+    public bool ReportReadyPush { get; set; }
+}
+
+/// <summary>Nhật ký học tập một tháng của học sinh (GET /api/recorder/students/{id}/journal).</summary>
+public class RecorderJournalResponse
+{
+    public Guid StudentId { get; set; }
+    public string Month { get; set; } = string.Empty;
+    public List<RecorderJournalLesson> Lessons { get; set; } = new();
+}
+
+public class RecorderJournalLesson
+{
+    public Guid LessonId { get; set; }
+    public DateTime? ScheduledStart { get; set; }
+    public string Status { get; set; } = string.Empty;
+    public string? Attendance { get; set; }
+    public string? AbsenceReason { get; set; }
+    public int? DurationSec { get; set; }
+    public string? Content { get; set; }
+    public string? Homework { get; set; }
+    public string? PreviousHomework { get; set; }
+    public int? ExercisesCorrect { get; set; }
+    public int? ExercisesTotal { get; set; }
+    public List<string> Strengths { get; set; } = new();
+    public List<string> Difficulties { get; set; } = new();
+    public decimal? StudentTalkShare { get; set; }
+    public List<RecorderQuietStretchResponse>? StudentQuietStretches { get; set; }
+    public string? Comment { get; set; }
+    public bool AiDrafted { get; set; }
+    public bool EditedByTutor { get; set; }
 }
 
 /// <summary>Link mời phụ huynh vừa tạo — app gia sư mở menu chia sẻ với ShareText.</summary>
