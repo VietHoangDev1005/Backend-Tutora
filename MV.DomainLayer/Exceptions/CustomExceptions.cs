@@ -12,6 +12,12 @@ namespace MV.DomainLayer.Exceptions
         protected NotFoundException(string message) : base(message) { }
     }
 
+    /// <summary>Xung đột với dữ liệu hiện có (HTTP 409), vd trùng giờ.</summary>
+    public abstract class ConflictException : Exception
+    {
+        protected ConflictException(string message) : base(message) { }
+    }
+
     public class UserNotFoundException : NotFoundException
     {
         public UserNotFoundException(string userId)

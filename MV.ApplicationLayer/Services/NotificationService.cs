@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.SignalR;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using MV.ApplicationLayer.Hubs;
 using MV.ApplicationLayer.ServiceInterfaces;
@@ -42,6 +43,10 @@ namespace MV.ApplicationLayer.Services
             if (string.IsNullOrEmpty(user.Fcmtoken))
                 return;
 
+            // Gia sư tắt push "báo cáo AI xong" trong cài đặt app ghi âm: thông báo trong app vẫn giữ.
+            if (await IsPushMutedByTutorSettingAsync(_dbContext, user.Userid, type, _logger))
+                return;
+
             await _firebasePushNotificationService.SendPushNotificationAsync(
                 user.Fcmtoken,
                 title,
@@ -51,6 +56,30 @@ namespace MV.ApplicationLayer.Services
                     { "type", type ?? "" },
                     { "referenceId", referenceId ?? "" }
                 });
+        }
+
+        /// <summary>
+        /// true khi gia sư đã tắt push loại này trong cài đặt app ghi âm (recorder.tutor_settings).
+        /// Hiện chỉ áp dụng cho <see cref="NotificationType.LessonReportAiFillReady"/> (report_ready_push = false).
+        /// Không đọc được cài đặt thì giữ hành vi cũ (gửi push).
+        /// </summary>
+        public static async Task<bool> IsPushMutedByTutorSettingAsync(
+            IAppDbContext db, string userId, string? type, ILogger? logger = null)
+        {
+            if (type != NotificationType.LessonReportAiFillReady) return false;
+            try
+            {
+                var setting = await db.RecorderTutorSettings
+                    .Where(x => x.Tutorid == userId)
+                    .Select(x => (bool?)x.Reportreadypush)
+                    .FirstOrDefaultAsync();
+                return setting == false;
+            }
+            catch (Exception ex)
+            {
+                logger?.LogWarning(ex, "Không đọc được cài đặt push của gia sư {UserId}", userId);
+                return false;
+            }
         }
 
         // CREATE

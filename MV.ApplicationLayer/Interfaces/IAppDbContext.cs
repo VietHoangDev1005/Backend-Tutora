@@ -48,6 +48,7 @@ public interface IAppDbContext
     DbSet<RecorderSkillNode> RecorderSkillNodes { get; }
     DbSet<RecorderPupilSkill> RecorderPupilSkills { get; }
     DbSet<RecorderPupilSkillEvent> RecorderPupilSkillEvents { get; }
+    DbSet<RecorderTutorSettings> RecorderTutorSettings { get; }
     DbSet<SessionEngagementSample> SessionEngagementSamples { get; }
     DbSet<AgoraChannelEvent> AgoraChannelEvents { get; }
     DbSet<SessionParticipant> SessionParticipants { get; }

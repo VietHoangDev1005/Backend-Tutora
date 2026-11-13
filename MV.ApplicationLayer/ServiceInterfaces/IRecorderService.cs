@@ -20,6 +20,12 @@ public interface IRecorderService
     Task<IReadOnlyList<RecorderLessonResponse>> ListLessonsAsync(
         string tutorId, DateTime? from, DateTime? to, Guid? studentId, CancellationToken ct = default);
     Task<RecorderLessonResponse> CreateLessonAsync(string tutorId, RecorderLessonCreateRequest request, CancellationToken ct = default);
-    /// <summary>Chỉ xoá được buổi chưa ghi âm (status scheduled).</summary>
-    Task DeleteLessonAsync(Guid lessonId, string tutorId, CancellationToken ct = default);
+    /// <summary>Chỉ xoá được buổi chưa ghi âm (status scheduled). reason: cancelled | pupil_absent | other | null.</summary>
+    Task DeleteLessonAsync(Guid lessonId, string tutorId, string? reason = null, CancellationToken ct = default);
+
+    /// <summary>Gia sư điểm danh buổi đã bắt đầu / đã qua. Buổi có bản ghi luôn có mặt.</summary>
+    Task<RecorderLessonResponse> SetAttendanceAsync(Guid lessonId, string tutorId, RecorderAttendanceRequest request, CancellationToken ct = default);
+
+    /// <summary>Dời buổi chưa ghi: chỉ buổi này hoặc buổi này và các buổi sau.</summary>
+    Task<RecorderLessonResponse> MoveLessonAsync(Guid lessonId, string tutorId, RecorderMoveLessonRequest request, CancellationToken ct = default);
 }

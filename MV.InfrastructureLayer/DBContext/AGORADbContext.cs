@@ -99,6 +99,7 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
     public virtual DbSet<RecorderPupilSkill> RecorderPupilSkills { get; set; }
 
     public virtual DbSet<RecorderPupilSkillEvent> RecorderPupilSkillEvents { get; set; }
+    public virtual DbSet<RecorderTutorSettings> RecorderTutorSettings { get; set; }
 
     public virtual DbSet<SessionEngagementSample> SessionEngagementSamples { get; set; }
 
@@ -2170,6 +2171,20 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Wordsperminute).HasPrecision(7, 2).HasColumnName("words_per_minute");
             entity.Property(e => e.Gapcv).HasPrecision(7, 4).HasColumnName("gap_cv");
             entity.Property(e => e.Suspectnonverbatim).HasColumnName("suspect_non_verbatim");
+            entity.Property(e => e.Tutorquestions).HasColumnName("tutor_questions");
+            entity.Property(e => e.Avgwaitafterquestionsec).HasPrecision(6, 2).HasColumnName("avg_wait_after_question_sec");
+            entity.Property(e => e.Studentquietstretches).HasColumnType("jsonb").HasColumnName("student_quiet_stretches");
+        });
+
+        modelBuilder.Entity<RecorderTutorSettings>(entity =>
+        {
+            entity.HasKey(e => e.Tutorid).HasName("tutor_settings_pkey");
+            entity.ToTable("tutor_settings", "recorder");
+
+            entity.Property(e => e.Tutorid).HasMaxLength(50).ValueGeneratedNever().HasColumnName("tutor_id");
+            entity.Property(e => e.Lessonreminderminutes).HasColumnName("lesson_reminder_minutes");
+            entity.Property(e => e.Reportreadypush).HasColumnName("report_ready_push");
+            entity.Property(e => e.Updatedat).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
         });
 
         // ── Topi v1 (xem V20261111__recorder_topi.sql) ──
@@ -2280,6 +2295,13 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Audiokey).HasColumnName("audio_key");
             entity.Property(e => e.Audiodeletedat).HasColumnType("timestamp without time zone").HasColumnName("audio_deleted_at");
             entity.Property(e => e.Errormessage).HasColumnName("error_message");
+            entity.Property(e => e.Attendance).HasMaxLength(10).HasColumnName("attendance");
+            entity.Property(e => e.Absencereason).HasMaxLength(20).HasColumnName("absence_reason");
+            entity.Property(e => e.Attendancenote).HasMaxLength(300).HasColumnName("attendance_note");
+            entity.Property(e => e.Attendanceat).HasColumnType("timestamp without time zone").HasColumnName("attendance_at");
+            entity.Property(e => e.Movedfromlessonid).HasColumnName("moved_from_lesson_id");
+            entity.Property(e => e.Cancelreason).HasMaxLength(20).HasColumnName("cancel_reason");
+            entity.Property(e => e.Remindedat).HasColumnType("timestamp without time zone").HasColumnName("reminded_at");
             entity.Property(e => e.Createdat).HasColumnType("timestamp without time zone").HasColumnName("created_at");
             entity.Property(e => e.Updatedat).HasColumnType("timestamp without time zone").HasColumnName("updated_at");
 
