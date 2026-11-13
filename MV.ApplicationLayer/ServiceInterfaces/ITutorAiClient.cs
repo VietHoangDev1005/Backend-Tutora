@@ -76,6 +76,12 @@ namespace MV.ApplicationLayer.ServiceInterfaces
             IReadOnlyList<AiMaterialSource> materials,
             string prompt,
             CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// Topi v1: gửi transcript một buổi cho tutora-ai POST /api/v1/topi/run (topi-api-contract.md).
+        /// Không ném lỗi: thất bại (HTTP, timeout, JSON hỏng) trả <see cref="TopiRunResult.Error"/>.
+        /// </summary>
+        Task<TopiRunResult> RunTopiAsync(TopiRunRequest request, CancellationToken cancellationToken = default);
     }
 
     /// <summary>Toàn văn đã trích của 1 tài liệu — có mốc "[trang N]" giữa các trang.</summary>

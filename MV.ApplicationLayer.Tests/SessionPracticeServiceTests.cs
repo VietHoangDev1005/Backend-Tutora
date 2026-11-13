@@ -636,6 +636,9 @@ public class SessionPracticeServiceTests
         public Task<List<AiSimilarQuestion>> FindSimilarQuestionsAsync(string text, string? chapter, string? difficulty,
             IReadOnlyList<Guid> excludeIds, int topK, CancellationToken cancellationToken = default)
             => Task.FromResult(new List<AiSimilarQuestion>());
+
+        public Task<TopiRunResult> RunTopiAsync(TopiRunRequest request, CancellationToken cancellationToken = default)
+            => Task.FromResult(TopiRunResult.Fail("not used"));
     }
 
     private sealed class PracticeTestDbContext(DbContextOptions<AgoraDbContext> options) : AgoraDbContext(options)

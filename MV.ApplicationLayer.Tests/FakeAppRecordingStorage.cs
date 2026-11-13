@@ -23,7 +23,10 @@ internal sealed class FakeStorage : IAppRecordingStorage
     }
     public string BuildTranscriptKey(Guid lessonId, DateTime utcDate) => $"lesson-transcripts/{lessonId}.json";
     public Task PutTranscriptAsync(string key, string json, CancellationToken ct = default) => Task.CompletedTask;
-    public Task<string?> GetTranscriptAsync(string key, CancellationToken ct = default) => Task.FromResult<string?>(null);
+    /// <summary>Transcript JSON theo key — GetTranscriptAsync trả null với key không có ở đây.</summary>
+    public Dictionary<string, string> Transcripts { get; } = [];
+    public Task<string?> GetTranscriptAsync(string key, CancellationToken ct = default) =>
+        Task.FromResult(Transcripts.TryGetValue(key, out var json) ? json : null);
     public Task DeleteTranscriptAsync(string key, CancellationToken ct = default)
     {
         DeletedTranscripts.Add(key);

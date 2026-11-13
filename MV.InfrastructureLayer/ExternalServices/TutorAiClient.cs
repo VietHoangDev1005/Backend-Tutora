@@ -4,6 +4,7 @@ using System.Text.Json.Serialization;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using MV.ApplicationLayer.ServiceInterfaces;
+using MV.DomainLayer.Configuration;
 using MV.DomainLayer.Constants;
 using MV.DomainLayer.Settings;
 
@@ -25,15 +26,72 @@ public class TutorAiClient : ITutorAiClient
         PropertyNameCaseInsensitive = true
     };
 
+    private readonly int _topiTimeoutSeconds;
+
     public TutorAiClient(
         IHttpClientFactory httpClientFactory,
         ILogger<TutorAiClient> logger,
-        IOptions<TutorAiSettings> aiSettings)
+        IOptions<TutorAiSettings> aiSettings,
+        IOptions<TopiSettings> topiSettings)
     {
         _httpClientFactory = httpClientFactory;
         _logger = logger;
         _apiKey = aiSettings.Value.ApiKey;
+        _topiTimeoutSeconds = topiSettings.Value.TimeoutSeconds > 0 ? topiSettings.Value.TimeoutSeconds : 180;
     }
+
+    public async Task<TopiRunResult> RunTopiAsync(TopiRunRequest topiRequest, CancellationToken cancellationToken = default)
+    {
+        string? body = null;
+        try
+        {
+            var client = _httpClientFactory.CreateClient(ServiceKeys.HttpClients.TutorAiTopi);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, "/api/v1/topi/run")
+            {
+                Content = new StringContent(
+                    JsonSerializer.Serialize(topiRequest), System.Text.Encoding.UTF8, "application/json"),
+            };
+            if (!string.IsNullOrWhiteSpace(_apiKey))
+                request.Headers.Add("X-API-Key", _apiKey);
+
+            // Nhiều lượt gọi model nối nhau (evidence → report/plan/tips) — chạy nền nên chờ được lâu.
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            cts.CancelAfter(TimeSpan.FromSeconds(_topiTimeoutSeconds));
+
+            using var response = await client.SendAsync(request, cts.Token);
+            body = await response.Content.ReadAsStringAsync(cts.Token);
+            if (!response.IsSuccessStatusCode)
+            {
+                _logger.LogWarning("TutorAI topi/run trả status {StatusCode} cho buổi {LessonId}.",
+                    (int)response.StatusCode, topiRequest.LessonId);
+                return TopiRunResult.Fail($"HTTP {(int)response.StatusCode}: {Truncate(body, 1000)}");
+            }
+
+            var parsed = JsonSerializer.Deserialize<TopiRunResponse>(body);
+            return parsed is null
+                ? TopiRunResult.Fail("Body rỗng.", body)
+                : new TopiRunResult(parsed, body, null);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogWarning("TutorAI topi/run quá {Seconds}s cho buổi {LessonId}.", _topiTimeoutSeconds, topiRequest.LessonId);
+            return TopiRunResult.Fail($"Timeout sau {_topiTimeoutSeconds}s.");
+        }
+        catch (JsonException ex)
+        {
+            _logger.LogWarning(ex, "TutorAI topi/run trả JSON không đọc được cho buổi {LessonId}.", topiRequest.LessonId);
+            return TopiRunResult.Fail($"JSON không hợp lệ: {ex.Message}");
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Lỗi gọi TutorAI topi/run cho buổi {LessonId}.", topiRequest.LessonId);
+            return TopiRunResult.Fail($"{ex.GetType().Name}: {ex.Message}");
+        }
+    }
+
+    private static string Truncate(string? v, int max) =>
+        string.IsNullOrEmpty(v) ? string.Empty : v.Length <= max ? v : v[..max];
 
     public async Task<List<AiRankedTutor>?> RankAsync(
         string? query,
