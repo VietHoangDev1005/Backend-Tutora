@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using MV.ApplicationLayer.Interfaces;
@@ -75,7 +76,41 @@ public class TopiReadService(IAppDbContext db, IOptions<TopiSettings> options) :
                 ? value
                 : null;
         }
+        if (result.TryGetValue(TopiOutput.Skills, out var skills) && skills is JsonElement skillsJson)
+            result[TopiOutput.Skills] = await WithSkillNamesAsync(skillsJson, ct);
         return result;
+    }
+
+    /// <summary>
+    /// tutora-ai chỉ trả mã nút ("N7.09"); app hiện tên tiếng Việt từ trường name_vi của từng mục.
+    /// Gắn name_vi (recorder.skill_node) vào observations / first_seen / proposed_changes.
+    /// </summary>
+    internal async Task<JsonNode?> WithSkillNamesAsync(JsonElement skills, CancellationToken ct)
+    {
+        var node = JsonNode.Parse(skills.GetRawText());
+        if (node is not JsonObject obj) return node;
+        string[] lists = ["observations", "first_seen", "proposed_changes"];
+        var items = lists
+            .Select(k => obj[k] as JsonArray)
+            .Where(a => a is not null)
+            .SelectMany(a => a!.OfType<JsonObject>())
+            .ToList();
+        var ids = items
+            .Select(i => i["node"]?.GetValueKind() == JsonValueKind.String ? i["node"]!.GetValue<string>() : null)
+            .Where(id => !string.IsNullOrWhiteSpace(id))
+            .Distinct()
+            .ToList();
+        if (ids.Count == 0) return obj;
+        var names = await db.RecorderSkillNodes.AsNoTracking()
+            .Where(n => ids.Contains(n.Id))
+            .ToDictionaryAsync(n => n.Id, n => n.Namevi, ct);
+        foreach (var item in items)
+        {
+            var id = item["node"]?.GetValueKind() == JsonValueKind.String ? item["node"]!.GetValue<string>() : null;
+            if (id != null && item["name_vi"] is null && names.TryGetValue(id, out var name))
+                item["name_vi"] = name;
+        }
+        return obj;
     }
 
     private List<string> EnabledOutputs()
