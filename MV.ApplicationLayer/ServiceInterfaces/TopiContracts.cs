@@ -1,3 +1,4 @@
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MV.ApplicationLayer.ServiceInterfaces;
@@ -89,7 +90,9 @@ public sealed class TopiEvidence
     [JsonPropertyName("tutor_events")] public List<TopiEvent>? TutorEvents { get; set; }
     [JsonPropertyName("pupil_events")] public List<TopiEvent>? PupilEvents { get; set; }
     [JsonPropertyName("homework_set")] public TopiQuote? HomeworkSet { get; set; }
-    [JsonPropertyName("flags")] public List<string>? Flags { get; set; }
+    /// <summary>Cờ của tutora-ai: {type, seg, quote} (tutor_math_error_uncorrected | criticism_person).
+    /// Giữ dạng JSON thô — backend chưa đọc, chỉ lưu trong topi_run.response; chuỗi cũ vẫn đọc được.</summary>
+    [JsonPropertyName("flags")] public List<JsonElement>? Flags { get; set; }
     [JsonPropertyName("check")] public TopiCheck? Check { get; set; }
 }
 
