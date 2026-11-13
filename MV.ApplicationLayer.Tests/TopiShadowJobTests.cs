@@ -253,6 +253,27 @@ public class TopiShadowJobTests
     }
 
     [Fact]
+    public async Task TutorRead_Skills_GetVietnameseNames()
+    {
+        await using var db = CreateContext();
+        var (lesson, _) = Seed(db);
+        db.RecorderSkillNodes.Add(new RecorderSkillNode { Id = "N7.09", Grade = 7, Namevi = "Biểu thức đại số, tính giá trị" });
+        db.RecorderTopiRuns.Add(new RecorderTopiRun
+        {
+            Lessonid = lesson.Lessonid, Version = "topi-v1.0", Status = TopiRunStatus.Ok,
+            Response = """{"skills":{"first_seen":[{"node":"N7.09","level":"improving"},{"node":"N0.00","level":"to_do"}],"observations":[{"node":"N7.09","outcome":"alone"}],"proposed_changes":[]}}""",
+            Createdat = TimeZoneHelper.UtcNow,
+        });
+        await db.SaveChangesAsync();
+
+        var r = await Read(db, new TopiFlags { Skills = true }).GetForTutorAsync(lesson.Lessonid, Tutor);
+        var skills = (System.Text.Json.Nodes.JsonObject)r["skills"]!;
+        Assert.Equal("Biểu thức đại số, tính giá trị", (string?)skills["first_seen"]![0]!["name_vi"]);
+        Assert.Equal("Biểu thức đại số, tính giá trị", (string?)skills["observations"]![0]!["name_vi"]);
+        Assert.Null(skills["first_seen"]![1]!["name_vi"]);
+    }
+
+    [Fact]
     public async Task TutorRead_OtherTutorsLesson_IsRejected()
     {
         await using var db = CreateContext();
