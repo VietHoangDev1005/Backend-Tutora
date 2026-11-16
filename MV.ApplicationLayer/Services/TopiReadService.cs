@@ -113,6 +113,73 @@ public class TopiReadService(IAppDbContext db, IOptions<TopiSettings> options) :
         return obj;
     }
 
+    /// <summary>Ngày tối thiểu sau standard trước khi kiểm tra lại để lên mastered (skills-detector.md).</summary>
+    public const int MasteredAfterDays = 21;
+
+    public async Task<TopiPupilSkillsResponse> GetPupilSkillsAsync(
+        Guid studentId, string tutorUserId, CancellationToken ct = default)
+    {
+        var student = await db.RecorderStudents.AsNoTracking()
+            .Where(s => s.Studentid == studentId)
+            .Select(s => new { s.Tutorid })
+            .FirstOrDefaultAsync(ct)
+            ?? throw new RecorderNotFoundException("Không tìm thấy học sinh.");
+        if (student.Tutorid != tutorUserId)
+            throw new UnauthorizedAccessException("Học sinh này không phải của bạn.");
+
+        var result = new TopiPupilSkillsResponse { StudentId = studentId };
+        if (!(options.Value.Flags ?? new TopiFlags()).Skills) return result;
+
+        var lessons = db.RecorderLessons.AsNoTracking()
+            .Where(l => l.Studentid == studentId)
+            .Select(l => new { l.Lessonid, At = l.Scheduledstart ?? l.Startedat ?? l.Createdat });
+        var pupilSkills = await db.RecorderPupilSkills.AsNoTracking()
+            .Where(p => p.Studentid == studentId).ToListAsync(ct);
+        var events = (await (
+                from e in db.RecorderPupilSkillEvents.AsNoTracking()
+                join l in lessons on e.Lessonid equals l.Lessonid
+                where e.Studentid == studentId
+                select new { e.Nodeid, e.Tolevel, e.Status, l.At, e.Createdat })
+            .ToListAsync(ct))
+            .Select(e => new TopiSkillStateBuilder.PriorEvent(
+                e.Nodeid, e.Tolevel, e.Status, DateOnly.FromDateTime(e.At.AddHours(7)), e.Createdat))
+            .ToList();
+        var runs = (await (
+                from r in db.RecorderTopiRuns.AsNoTracking()
+                join l in lessons on r.Lessonid equals l.Lessonid
+                where r.Status == TopiRunStatus.Ok && r.Response != null
+                select new { r.Lessonid, l.At, r.Createdat, r.Response })
+            .ToListAsync(ct))
+            .GroupBy(r => r.Lessonid)
+            .Select(g => g.OrderByDescending(r => r.Createdat).First())
+            .Select(r => new TopiSkillStateBuilder.PriorRun(r.Lessonid, DateOnly.FromDateTime(r.At.AddHours(7)), r.Response))
+            .ToList();
+
+        var states = TopiSkillStateBuilder.Build(pupilSkills, events, runs);
+        if (states.Count == 0) return result;
+        var ids = states.Select(s => s.Node).ToList();
+        var nodes = await db.RecorderSkillNodes.AsNoTracking()
+            .Where(n => ids.Contains(n.Id))
+            .ToDictionaryAsync(n => n.Id, n => new { n.Namevi, n.Grade }, ct);
+
+        result.Skills = states.Select(s => new TopiPupilSkill
+        {
+            Node = s.Node,
+            NameVi = nodes.GetValueOrDefault(s.Node)?.Namevi,
+            Grade = nodes.GetValueOrDefault(s.Node)?.Grade,
+            Level = s.Level,
+            FirstSeen = s.FirstSeen,
+            LastChange = s.LastChange,
+            StandardSince = s.StandardSince,
+            ReviewFrom = s.Level == SkillLevel.Standard
+                && DateOnly.TryParse(s.StandardSince, System.Globalization.CultureInfo.InvariantCulture, out var since)
+                    ? since.AddDays(MasteredAfterDays).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture)
+                    : null,
+            LessonsSeen = s.Observations.Select(o => o.LessonDate).Distinct().Count(),
+        }).ToList();
+        return result;
+    }
+
     private List<string> EnabledOutputs()
     {
         var f = options.Value.Flags ?? new TopiFlags();

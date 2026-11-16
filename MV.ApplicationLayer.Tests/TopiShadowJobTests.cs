@@ -274,6 +274,41 @@ public class TopiShadowJobTests
     }
 
     [Fact]
+    public async Task PupilSkills_LevelsNamesAndReviewDate()
+    {
+        await using var db = CreateContext();
+        var (lesson, student) = Seed(db);
+        var earlier = AddLesson(db, student.Studentid, new DateTime(2026, 11, 2, 11, 0, 0));
+        db.RecorderPupilSkillEvents.AddRange(
+            new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N8.01",
+                Lessonid = earlier.Lessonid, Tolevel = SkillLevel.Improving, Status = SkillEventStatus.Proposed,
+                Createdat = TimeZoneHelper.UtcNow },
+            new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N8.01",
+                Lessonid = lesson.Lessonid, Fromlevel = SkillLevel.Improving, Tolevel = SkillLevel.Standard,
+                Status = SkillEventStatus.Proposed, Star = true, Createdat = TimeZoneHelper.UtcNow },
+            new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N7.03",
+                Lessonid = lesson.Lessonid, Tolevel = SkillLevel.ToDo, Status = SkillEventStatus.Proposed,
+                Createdat = TimeZoneHelper.UtcNow });
+        await db.SaveChangesAsync();
+
+        var off = await Read(db, new TopiFlags()).GetPupilSkillsAsync(student.Studentid, Tutor);
+        Assert.Empty(off.Skills);
+
+        var r = await Read(db, new TopiFlags { Skills = true }).GetPupilSkillsAsync(student.Studentid, Tutor);
+        var std = Assert.Single(r.Skills, s => s.Node == "N8.01");
+        Assert.Equal(SkillLevel.Standard, std.Level);
+        Assert.Equal("Đơn thức, đa thức nhiều biến, thu gọn", std.NameVi);
+        Assert.Equal("2026-11-09", std.StandardSince);
+        Assert.Equal("2026-11-30", std.ReviewFrom);
+        var todo = Assert.Single(r.Skills, s => s.Node == "N7.03");
+        Assert.Equal(SkillLevel.ToDo, todo.Level);
+        Assert.Null(todo.ReviewFrom);
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            Read(db, new TopiFlags { Skills = true }).GetPupilSkillsAsync(student.Studentid, "tutor-other"));
+    }
+
+    [Fact]
     public async Task TutorRead_OtherTutorsLesson_IsRejected()
     {
         await using var db = CreateContext();
