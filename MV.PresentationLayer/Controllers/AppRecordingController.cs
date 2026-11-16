@@ -121,6 +121,12 @@ public class AppRecordingController(IAppRecordingService service, ITopiReadServi
     public IActionResult TopiFlags() =>
         Ok(APIResponse<TopiFlagsResponse>.Success(topi.GetFlags(), "Lấy cờ Topi thành công."));
 
+    /// <summary>GET /api/recording/app/topi/students/{studentId}/skills — mọi kỹ năng Topi đã thấy của học sinh (cờ skills).</summary>
+    [HttpGet("topi/students/{studentId:guid}/skills")]
+    public async Task<IActionResult> GetPupilSkills(Guid studentId, CancellationToken ct) =>
+        Ok(APIResponse<TopiPupilSkillsResponse>.Success(
+            await topi.GetPupilSkillsAsync(studentId, UserId, ct), "Lấy kỹ năng của học sinh thành công."));
+
     /// <summary>
     /// GET /api/recording/app/{lessonId}/topi — đầu ra Topi của buổi, chỉ các đầu ra có cờ bật,
     /// chỉ cho gia sư dạy buổi đó.

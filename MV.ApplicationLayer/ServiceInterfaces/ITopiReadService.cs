@@ -20,6 +20,12 @@ public interface ITopiReadService
     /// Ném UnauthorizedAccessException nếu không phải buổi của gia sư.
     /// </summary>
     Task<Dictionary<string, object?>> GetForTutorAsync(Guid lessonId, string tutorUserId, CancellationToken ct = default);
+
+    /// <summary>
+    /// Mọi kỹ năng toán Topi đã thấy của một học sinh (của gia sư gọi), mức hiện tại và ngày ôn lại
+    /// để lên mastered. Rỗng khi cờ Topi:Flags:Skills tắt.
+    /// </summary>
+    Task<TopiPupilSkillsResponse> GetPupilSkillsAsync(Guid studentId, string tutorUserId, CancellationToken ct = default);
 }
 
 public sealed record TopiFlagsResponse(

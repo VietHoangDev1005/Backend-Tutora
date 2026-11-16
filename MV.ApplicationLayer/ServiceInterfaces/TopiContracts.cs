@@ -54,6 +54,28 @@ public sealed class TopiSkillState
     [JsonPropertyName("observations")] public List<TopiSkillStateObservation> Observations { get; set; } = [];
 }
 
+/// <summary>GET /api/recording/app/topi/students/{id}/skills — app gia sư (camelCase như các API app khác).</summary>
+public sealed class TopiPupilSkillsResponse
+{
+    public Guid StudentId { get; set; }
+    public List<TopiPupilSkill> Skills { get; set; } = [];
+}
+
+public sealed class TopiPupilSkill
+{
+    public string Node { get; set; } = "";
+    public string? NameVi { get; set; }
+    public short? Grade { get; set; }
+    public string Level { get; set; } = "";
+    public string? FirstSeen { get; set; }
+    public string? LastChange { get; set; }
+    public string? StandardSince { get; set; }
+    /// <summary>standard: ngày sớm nhất kiểm tra lại để lên mastered (standard_since + 21 ngày).</summary>
+    public string? ReviewFrom { get; set; }
+    /// <summary>Số buổi có quan sát kỹ năng này (trong 10 buổi gần nhất có kết quả Topi).</summary>
+    public int LessonsSeen { get; set; }
+}
+
 public sealed class TopiSkillStateObservation
 {
     [JsonPropertyName("lesson_date")] public string? LessonDate { get; set; }
