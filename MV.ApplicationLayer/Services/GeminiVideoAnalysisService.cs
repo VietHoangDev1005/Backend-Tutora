@@ -260,6 +260,10 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
         }
     }
 
+    /// <summary>Nhãn phiên bản prompt báo cáo trong <see cref="GenerateTutorReportFieldsAsync"/> — lưu kèm
+    /// ai_result (recorder.lessons.report_prompt_version). ĐỔI nhãn này mỗi khi sửa nội dung prompt/schema.</summary>
+    public const string TutorReportPromptVersion = "session-report-v3";
+
     public async Task<TutorReportAiFillResult> GenerateTutorReportFieldsAsync(
         string fileUri, string mimeType, TutorReportContext? context = null, CancellationToken ct = default)
     {

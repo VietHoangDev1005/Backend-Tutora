@@ -2290,6 +2290,8 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Transcripterror).HasColumnName("transcript_error");
             entity.Property(e => e.Transcriptkey).HasColumnName("transcript_key");
             entity.Property(e => e.Transcriptmodel).HasMaxLength(60).HasColumnName("transcript_model");
+            entity.Property(e => e.Reportmodel).HasMaxLength(100).HasColumnName("report_model");
+            entity.Property(e => e.Reportpromptversion).HasMaxLength(60).HasColumnName("report_prompt_version");
             entity.Property(e => e.Transcriptbatch).HasMaxLength(100).HasColumnName("transcript_batch");
             entity.Property(e => e.Transcriptqueuedat).HasColumnType("timestamp without time zone").HasColumnName("transcript_queued_at");
             entity.Property(e => e.Audiokey).HasColumnName("audio_key");

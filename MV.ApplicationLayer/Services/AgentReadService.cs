@@ -156,6 +156,8 @@ public class AgentReadService(IAppDbContext db, IRecorderTranscriptReader transc
         detail.DeliveryError = l.Deliveryerror;
         detail.ErrorMessage = l.Errormessage;
         detail.TranscriptModel = l.Transcriptmodel;
+        detail.ReportModel = l.Reportmodel;
+        detail.ReportPromptVersion = l.Reportpromptversion;
         detail.AiFeedback = feedback;
         detail.CreatedAt = l.Createdat;
         detail.UpdatedAt = l.Updatedat;
