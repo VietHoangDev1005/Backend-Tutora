@@ -191,6 +191,31 @@ public class TopiShadowJobTests
     }
 
     [Fact]
+    public async Task Run_SendsEveryHomeworkTaskFromPreviousRun()
+    {
+        await using var db = CreateContext();
+        var (lesson, student) = Seed(db);
+        var earlier = AddLesson(db, student.Studentid, lesson.Scheduledstart!.Value.AddDays(-3));
+        const string response = """
+            {"lesson_id":"00000000-0000-0000-0000-000000000000","version":"topi-v1.0",
+             "evidence":{"homework_set":{"seg":4,"quote":"làm bài 3"},
+                         "homework_tasks":[{"seg":4,"quote":"làm bài 3","task":"bài 3","due":null},
+                                           {"seg":6,"quote":"đọc trước bài 4","task":"đọc bài 4","due":"thứ Sáu"}]}}
+            """;
+        db.RecorderTopiRuns.Add(new RecorderTopiRun
+        {
+            Lessonid = earlier.Lessonid, Version = "topi-v1.0", Status = TopiRunStatus.Ok,
+            Response = response, Createdat = TimeZoneHelper.UtcNow,
+        });
+        await db.SaveChangesAsync();
+        var ai = new FakeTopiClient(Ok());
+
+        await Job(db, ai).RunCoreAsync(lesson.Lessonid, default);
+
+        Assert.Equal("làm bài 3; đọc trước bài 4", Assert.Single(ai.Requests).LastHomework?.Quote);
+    }
+
+    [Fact]
     public async Task Run_MissingTranscript_StoresFailedRunWithoutCallingAi()
     {
         await using var db = CreateContext();
