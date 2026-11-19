@@ -168,7 +168,8 @@ public class TopiShadowJob(
         };
     }
 
-    /// <summary>Câu giao bài tập về nhà của buổi trước (evidence.homework_set.quote của lần chạy Topi trước).</summary>
+    /// <summary>Bài về nhà của buổi trước: mọi câu giao bài trong evidence.homework_tasks của lần chạy Topi trước,
+    /// nối bằng "; " (HW-ONE); kết quả cũ chỉ có evidence.homework_set.quote.</summary>
     private async Task<TopiQuote?> LastHomeworkAsync(RecorderLesson lesson, Guid studentId, CancellationToken ct)
     {
         var at = lesson.Scheduledstart ?? lesson.Startedat ?? lesson.Createdat;
@@ -186,6 +187,17 @@ public class TopiShadowJob(
         try
         {
             using var doc = JsonDocument.Parse(previous);
+            if (doc.RootElement.TryGetProperty("evidence", out var evTasks) && evTasks.ValueKind == JsonValueKind.Object
+                && evTasks.TryGetProperty("homework_tasks", out var tasks) && tasks.ValueKind == JsonValueKind.Array)
+            {
+                var quotes = tasks.EnumerateArray()
+                    .Where(t => t.ValueKind == JsonValueKind.Object && t.TryGetProperty("quote", out var tq)
+                        && tq.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(tq.GetString()))
+                    .Select(t => t.GetProperty("quote").GetString()!.Trim())
+                    .Distinct()
+                    .ToList();
+                if (quotes.Count > 0) return new TopiQuote { Quote = string.Join("; ", quotes) };
+            }
             if (doc.RootElement.TryGetProperty("evidence", out var ev) && ev.ValueKind == JsonValueKind.Object
                 && ev.TryGetProperty("homework_set", out var hw) && hw.ValueKind == JsonValueKind.Object
                 && hw.TryGetProperty("quote", out var q) && q.ValueKind == JsonValueKind.String
