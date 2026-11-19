@@ -81,6 +81,10 @@ public class AgentLessonDetail : AgentLessonItem
     public string? DeliveryError { get; set; }
     public string? ErrorMessage { get; set; }
     public string? TranscriptModel { get; set; }
+    /// <summary>Model đã viết AiResult (null với buổi cũ trước khi có cột này).</summary>
+    public string? ReportModel { get; set; }
+    /// <summary>Phiên bản prompt báo cáo đã viết AiResult (null với buổi cũ).</summary>
+    public string? ReportPromptVersion { get; set; }
     public IReadOnlyList<AgentAiFeedbackItem> AiFeedback { get; set; } = [];
     public DateTime CreatedAt { get; set; }
     public DateTime UpdatedAt { get; set; }

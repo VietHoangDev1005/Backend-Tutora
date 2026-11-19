@@ -56,6 +56,10 @@ public class RecorderAiService(
             var result = await geminiService.GenerateTutorReportFieldsAsync(fileUri, AudioMimeType, context, CancellationToken.None);
 
             lesson.Airesult = JsonSerializer.Serialize(result);
+            // Ghi lại model + phiên bản prompt đã viết báo cáo này (để kiểm tra chất lượng AI về sau).
+            // GenerateTutorReportFieldsAsync gọi Gemini bằng GoogleGeminiSettings.Model.
+            lesson.Reportmodel = geminiSettings.Value.Model;
+            lesson.Reportpromptversion = GeminiVideoAnalysisService.TutorReportPromptVersion;
             lesson.Aistatus = RecorderAiStatus.Completed;
             lesson.Aierror = null;
             lesson.Status = SessionRecordingStatus.AwaitingApproval;

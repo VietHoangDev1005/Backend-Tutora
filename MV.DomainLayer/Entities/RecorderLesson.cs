@@ -66,6 +66,12 @@ public class RecorderLesson
     public string? Transcriptkey { get; set; }
     public string? Transcriptmodel { get; set; }
 
+    /// <summary>Model Gemini đã viết báo cáo AI (ai_result) của buổi này. Buổi cũ: null.</summary>
+    public string? Reportmodel { get; set; }
+
+    /// <summary>Phiên bản prompt báo cáo đã dùng khi viết ai_result. Buổi cũ: null.</summary>
+    public string? Reportpromptversion { get; set; }
+
     /// <summary>Batch Gemini đang chép lời buổi này (batches/...).</summary>
     public string? Transcriptbatch { get; set; }
     public DateTime? Transcriptqueuedat { get; set; }

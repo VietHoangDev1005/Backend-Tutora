@@ -183,6 +183,8 @@ public class AppRecordingService(
         lesson.Consentsnapshot = consentSnapshotJson;
         lesson.Aistatus = RecorderAiStatus.None;
         lesson.Airesult = null;
+        lesson.Reportmodel = null;
+        lesson.Reportpromptversion = null;
         lesson.Aierror = null;
         lesson.Geminifilename = null;
         lesson.Geminifileuri = null;
@@ -305,6 +307,8 @@ public class AppRecordingService(
             lesson.Partcount = 0;
             lesson.Aistatus = RecorderAiStatus.None;
             lesson.Airesult = null;
+            lesson.Reportmodel = null;
+            lesson.Reportpromptversion = null;
             lesson.Aierror = null;
             lesson.Audiokey = null;
             lesson.Errormessage = null;
