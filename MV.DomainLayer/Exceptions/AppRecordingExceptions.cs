@@ -14,6 +14,13 @@ namespace MV.DomainLayer.Exceptions
             : base("Bản ghi này đã đóng, không nhận thêm dữ liệu.") { }
     }
 
+    /// <summary>Buổi đã có audio (AI lỗi): ghi lại sẽ xoá bản cũ, nên không tự mở bản ghi mới.</summary>
+    public class AppRecordingHasAudioException : BadRequestException
+    {
+        public AppRecordingHasAudioException()
+            : base("Buổi này đã có bản ghi nhưng AI chưa soạn được báo cáo. Mở buổi và bấm \"Thử lại AI\". Muốn ghi lại thì huỷ bản ghi cũ trước.") { }
+    }
+
     /// <summary>Bấm kết thúc nhưng chưa đoạn nào lên tới kho.</summary>
     public class AppRecordingEmptyException : BadRequestException
     {
