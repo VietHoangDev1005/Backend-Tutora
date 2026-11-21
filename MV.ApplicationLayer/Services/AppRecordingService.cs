@@ -159,6 +159,11 @@ public class AppRecordingService(
                     UploadedParts = parts.Count
                 };
             }
+            case SessionRecordingStatus.Failed when lesson.Partcount > 0:
+                // AI lỗi nhưng audio vẫn còn: ghi lại sẽ xoá mất cả buổi (2026-11-20,
+                // 8 phút mất khi mở lại màn ghi). Thử lại AI qua /complete, hoặc huỷ
+                // bản ghi cũ trước rồi mới ghi lại.
+                throw new AppRecordingHasAudioException();
             case SessionRecordingStatus.Scheduled:
             case SessionRecordingStatus.Discarded:
             case SessionRecordingStatus.Failed:

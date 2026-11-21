@@ -223,13 +223,35 @@ public class RecorderPlayReadinessTests
     }
 
     [Fact]
-    public async Task Restart_FailedLesson_DeletesOldFilesBeforeNewPrefix()
+    public async Task Restart_FailedLessonWithAudio_RefusesAndKeepsFiles()
     {
         await using var db = CreateContext();
         var storage = new FakeStorage();
         var student = AddStudent(db, Tutor);
         var lesson = AddRecordedLesson(db, student.Studentid, scheduled: true);
         lesson.Status = SessionRecordingStatus.Failed;
+        lesson.Partcount = 2;
+        await db.SaveChangesAsync();
+
+        await Assert.ThrowsAsync<AppRecordingHasAudioException>(() =>
+            AppRecording(db, storage).StartForLessonAsync(lesson.Lessonid, Tutor, null));
+
+        Assert.Empty(storage.DeletedPrefixes);
+        Assert.Empty(storage.DeletedTranscripts);
+        var saved = await db.RecorderLessons.SingleAsync(l => l.Lessonid == lesson.Lessonid);
+        Assert.Equal(SessionRecordingStatus.Failed, saved.Status);
+        Assert.Equal("app/old-audio", saved.Storagekey);
+    }
+
+    [Fact]
+    public async Task Restart_FailedLessonWithoutParts_DeletesOldFilesBeforeNewPrefix()
+    {
+        await using var db = CreateContext();
+        var storage = new FakeStorage();
+        var student = AddStudent(db, Tutor);
+        var lesson = AddRecordedLesson(db, student.Studentid, scheduled: true);
+        lesson.Status = SessionRecordingStatus.Failed;
+        lesson.Partcount = 0;
         await db.SaveChangesAsync();
 
         await AppRecording(db, storage).StartForLessonAsync(lesson.Lessonid, Tutor, null);
