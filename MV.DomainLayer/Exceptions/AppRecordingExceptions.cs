@@ -35,6 +35,12 @@ namespace MV.DomainLayer.Exceptions
             : base("Báo cáo đã gửi, không bỏ bản ghi được nữa.") { }
     }
 
+    /// <summary>Gia sư gửi quyết định xem lại kỹ năng không hợp lệ.</summary>
+    public class TopiSkillReviewInvalidException : BadRequestException
+    {
+        public TopiSkillReviewInvalidException(string message) : base(message) { }
+    }
+
     public class RecorderNotFoundException : NotFoundException
     {
         public RecorderNotFoundException(string message) : base(message) { }

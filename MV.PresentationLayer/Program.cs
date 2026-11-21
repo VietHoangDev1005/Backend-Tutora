@@ -441,6 +441,7 @@ builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
 builder.Services.AddScoped<ITopiShadowJob, TopiShadowJob>();
 builder.Services.AddScoped<ITopiShadowTrigger, TopiShadowTrigger>();
 builder.Services.AddScoped<ITopiReadService, TopiReadService>();
+builder.Services.AddScoped<ITopiSkillReviewService, TopiSkillReviewService>();
 builder.Services.AddHostedService<MV.PresentationLayer.BackgroundServices.RecordingRelayHostedService>();
 builder.Services.AddScoped<ITutorFinanceService, TutorFinanceService>();
 // Tài khoản ngân hàng dùng chung Tutor/Parent/Student — mọi lần lưu/xoá đều cần OTP riêng
