@@ -71,7 +71,8 @@ public class RecorderAiService(
 
             await NotifyAsync(lesson,
                 "Báo cáo buổi học đã sẵn sàng",
-                "AI đã viết xong báo cáo. Mở app để xem, sửa và gửi phụ huynh.");
+                "AI đã viết xong báo cáo. Mở app để xem, sửa và gửi phụ huynh.",
+                NotificationType.LessonReportAiFillReady);
 
             // Transcript là nguyên liệu thô, gia sư không xem → không chép lời ngay ở đây mà xếp
             // hàng để RecorderTranscriptBatchJob gom nhiều buổi vào một batch Gemini (giá 50%).
@@ -90,15 +91,15 @@ public class RecorderAiService(
             var failure = AiFailureClassifier.Classify("gemini", ex);
             logger.LogError(ex, "Job AI cho buổi {LessonId} thất bại: {Failure}.", lessonId, failure.ToStoredText());
             lesson.Aistatus = RecorderAiStatus.Failed;
-            lesson.Aierror = "Chưa tạo được báo cáo từ bản ghi. Bạn thử lại hoặc tự viết báo cáo.";
+            var tutorMessage = RecorderAiErrorMessages.ForKind(failure.TutorKind);
+            lesson.Aierror = tutorMessage;
             lesson.Aierrordetail = failure.ToStoredText();
             lesson.Status = SessionRecordingStatus.Failed;
             lesson.Updatedat = TimeZoneHelper.UtcNow;
             await db.SaveChangesAsync();
 
-            await NotifyAsync(lesson,
-                "Chưa tạo được báo cáo",
-                "AI chưa xử lý được bản ghi buổi học. Bản ghi vẫn được giữ, bạn có thể thử lại.");
+            // Loại riêng để cài đặt "tắt push báo cáo sẵn sàng" không chặn tin báo lỗi.
+            await NotifyAsync(lesson, RecorderAiErrorMessages.FailureTitle, tutorMessage, NotificationType.LessonReportAiFailed);
 
             if (alerter is not null)
                 await alerter.ReportAsync(AiFailureSource.LessonReport, failure, lesson.Lessonid);
@@ -209,7 +210,7 @@ public class RecorderAiService(
         }
     }
 
-    private async Task NotifyAsync(RecorderLesson lesson, string title, string message)
+    private async Task NotifyAsync(RecorderLesson lesson, string title, string message, string type)
     {
         try
         {
@@ -218,7 +219,7 @@ public class RecorderAiService(
                 Userid = lesson.Tutorid,
                 Title = title,
                 Message = message,
-                Type = NotificationType.LessonReportAiFillReady,
+                Type = type,
                 Referenceid = lesson.Lessonid.ToString()
             });
         }

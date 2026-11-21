@@ -19,6 +19,9 @@ public sealed record AiFailure(string Provider, string Kind, int? Status, string
         var text = string.IsNullOrEmpty(Message) ? head : $"{head}: {Message}";
         return text.Length <= maxLength ? text : text[..maxLength];
     }
+
+    /// <summary>Loại lỗi cho app gia sư: <see cref="AiFailureKind"/>, hoặc "internal" khi lỗi của chính hệ thống.</summary>
+    public string TutorKind => Provider == AiFailureClassifier.InternalProvider ? RecorderAiErrorMessages.InternalKind : Kind;
 }
 
 /// <summary>
@@ -29,6 +32,25 @@ public static partial class AiFailureClassifier
 {
     public const int MaxMessageLength = 300;
     public const string InternalProvider = "internal";
+
+    /// <summary>
+    /// Đọc lại loại lỗi từ chuỗi đã lưu "&lt;provider&gt; [&lt;status&gt;] &lt;kind&gt;: …" (ai_error_detail).
+    /// Provider "internal" → "internal". Chuỗi rỗng → null; không đọc được → "other".
+    /// </summary>
+    public static string? ParseStoredKind(string? stored)
+    {
+        if (string.IsNullOrWhiteSpace(stored)) return null;
+        var colon = stored.IndexOf(':');
+        var head = (colon >= 0 ? stored[..colon] : stored).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (head.Length < 2) return AiFailureKind.Other;
+        if (head[0] == InternalProvider) return RecorderAiErrorMessages.InternalKind;
+        return head[^1] switch
+        {
+            AiFailureKind.Billing or AiFailureKind.Quota or AiFailureKind.Auth or AiFailureKind.RateLimit
+                or AiFailureKind.Timeout or AiFailureKind.BadResponse or AiFailureKind.Other => head[^1],
+            _ => AiFailureKind.Other,
+        };
+    }
 
     public static AiFailure Classify(string provider, Exception ex)
     {

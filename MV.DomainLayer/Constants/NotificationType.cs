@@ -83,6 +83,10 @@ public static class NotificationType
     public const string LessonVideoSummaryReady = "lesson_video_summary_ready";
     /// <summary>Gemini đã điền xong nội dung báo cáo gợi ý cho gia sư. Referenceid = classSessionId.</summary>
     public const string LessonReportAiFillReady = "lesson_report_ai_fill_ready";
+    /// <summary>AI không viết được báo cáo cho buổi ghi âm từ app. Body = câu theo loại lỗi
+    /// (<see cref="RecorderAiErrorMessages"/>). KHÔNG bị tắt bởi cài đặt report_ready_push.
+    /// Referenceid = recorder lesson_id.</summary>
+    public const string LessonReportAiFailed = "lesson_report_ai_failed";
     /// <summary>Phụ huynh (học sinh ngoài nền tảng) đã liên kết Zalo qua Mini App.
     /// Referenceid = recorder student_id.</summary>
     public const string RecorderParentLinked = "recorder_parent_linked";

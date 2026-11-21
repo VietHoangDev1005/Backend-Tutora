@@ -140,10 +140,11 @@ public class AiFailureVisibilityTests
         var gemini = ThrowingStub<IGeminiVideoAnalysisService>.Create(new GeminiApiException(
             403, "Gemini không thể xử lý yêu cầu này.", AiFailureClassifier.ExtractProviderMessage(GeminiBillingBody)));
         var alerter = new RecordingAlerter();
+        var pushed = new List<NotificationRequest>();
         var service = new RecorderAiService(db,
             RecorderReportModelVersionTests.Stub<IAppRecordingStorage>.Create(),
             gemini,
-            RecorderReportModelVersionTests.Stub<INotificationService>.Create(),
+            RecordingNotifications.Create(pushed),
             Options.Create(new GoogleGeminiSettings { Model = "m", GenerateTranscript = false }),
             NullLogger<RecorderAiService>.Instance,
             alerter);
@@ -152,12 +153,120 @@ public class AiFailureVisibilityTests
 
         var saved = await db.RecorderLessons.AsNoTracking().SingleAsync(l => l.Lessonid == lesson.Lessonid);
         Assert.Equal(RecorderAiStatus.Failed, saved.Aistatus);
-        Assert.Equal("Chưa tạo được báo cáo từ bản ghi. Bạn thử lại hoặc tự viết báo cáo.", saved.Aierror);
+        Assert.Equal(RecorderAiErrorMessages.SystemOutage, saved.Aierror);
         Assert.StartsWith("gemini 403 billing: ", saved.Aierrordetail);
+
+        var push = Assert.Single(pushed);
+        Assert.Equal((NotificationType.LessonReportAiFailed, "Chưa tạo được báo cáo", RecorderAiErrorMessages.SystemOutage, "tutor-ai-billing"),
+            (push.Type, push.Title, push.Message, push.Userid));
         Assert.Contains("outstanding balance", saved.Aierrordetail);
 
         var (source, failure, lessonId) = Assert.Single(alerter.Reports);
         Assert.Equal((AiFailureSource.LessonReport, AiFailureKind.Billing, lesson.Lessonid), (source, failure.Kind, lessonId));
+    }
+
+    [Fact]
+    public async Task ReportJob_InternalError_KeepsGenericTutorMessage()
+    {
+        await using var db = CreateContext();
+        // Không có file Gemini lẫn bản ghi trên kho → lỗi nội bộ "Buổi học chưa có bản ghi".
+        var lesson = new RecorderLesson
+        {
+            Lessonid = Guid.NewGuid(), Tutorid = "tutor-ai-internal",
+            Status = SessionRecordingStatus.Processing, Aistatus = RecorderAiStatus.Pending,
+            Createdat = TimeZoneHelper.UtcNow, Updatedat = TimeZoneHelper.UtcNow
+        };
+        db.RecorderLessons.Add(lesson);
+        await db.SaveChangesAsync();
+        var pushed = new List<NotificationRequest>();
+
+        await new RecorderAiService(db,
+            RecorderReportModelVersionTests.Stub<IAppRecordingStorage>.Create(),
+            RecorderReportModelVersionTests.Stub<IGeminiVideoAnalysisService>.Create(),
+            RecordingNotifications.Create(pushed),
+            Options.Create(new GoogleGeminiSettings { Model = "m", GenerateTranscript = false }),
+            NullLogger<RecorderAiService>.Instance).RunLessonReportJobAsync(lesson.Lessonid);
+
+        var saved = await db.RecorderLessons.AsNoTracking().SingleAsync(l => l.Lessonid == lesson.Lessonid);
+        Assert.Equal(RecorderAiErrorMessages.Generic, saved.Aierror);
+        Assert.StartsWith("internal other: ", saved.Aierrordetail);
+        Assert.Equal(NotificationType.LessonReportAiFailed, Assert.Single(pushed).Type);
+    }
+
+    // ── Câu báo gia sư + DTO app ────────────────────────────────────────────────
+
+    [Theory]
+    [InlineData(AiFailureKind.Billing, RecorderAiErrorMessages.SystemOutage, false)]
+    [InlineData(AiFailureKind.Quota, RecorderAiErrorMessages.SystemOutage, false)]
+    [InlineData(AiFailureKind.Auth, RecorderAiErrorMessages.SystemOutage, false)]
+    [InlineData(AiFailureKind.Timeout, RecorderAiErrorMessages.Overloaded, true)]
+    [InlineData(AiFailureKind.RateLimit, RecorderAiErrorMessages.Overloaded, true)]
+    [InlineData(AiFailureKind.Other, RecorderAiErrorMessages.Overloaded, true)]
+    [InlineData(AiFailureKind.BadResponse, RecorderAiErrorMessages.Unreadable, true)]
+    [InlineData(RecorderAiErrorMessages.InternalKind, RecorderAiErrorMessages.Generic, true)]
+    public void TutorMessage_ByKind(string kind, string expected, bool canRetry)
+    {
+        Assert.Equal(expected, RecorderAiErrorMessages.ForKind(kind));
+        Assert.Equal(canRetry, RecorderAiErrorMessages.CanRetry(kind));
+    }
+
+    [Fact]
+    public void CanRetry_FalseWhenNoError() => Assert.False(RecorderAiErrorMessages.CanRetry(null));
+
+    [Theory]
+    [InlineData("gemini 403 billing: Your billing account has an outstanding balance", AiFailureKind.Billing)]
+    [InlineData("gemini timeout: The request was canceled", AiFailureKind.Timeout)]
+    [InlineData("gemini 502 other: bad gateway", AiFailureKind.Other)]
+    [InlineData("internal other: InvalidOperationException: x", RecorderAiErrorMessages.InternalKind)]
+    [InlineData("gemini 400 weird: x", AiFailureKind.Other)]
+    [InlineData("garbage", AiFailureKind.Other)]
+    [InlineData(null, null)]
+    public void ParseStoredKind_ReadsPrefix(string? stored, string? expected)
+    {
+        Assert.Equal(expected, AiFailureClassifier.ParseStoredKind(stored));
+    }
+
+    [Theory]
+    [InlineData(RecorderAiStatus.Failed, "gemini 403 billing: outstanding balance", AiFailureKind.Billing, false)]
+    [InlineData(RecorderAiStatus.Failed, "gemini 429 quota: exhausted", AiFailureKind.Quota, false)]
+    [InlineData(RecorderAiStatus.Failed, "gemini timeout: canceled", AiFailureKind.Timeout, true)]
+    [InlineData(RecorderAiStatus.Failed, "internal other: IOException: disk", RecorderAiErrorMessages.InternalKind, true)]
+    [InlineData(RecorderAiStatus.Failed, null, AiFailureKind.Other, true)]
+    [InlineData(RecorderAiStatus.Completed, null, null, false)]
+    public async Task AppStatus_ExposesAiErrorKindAndCanRetry(string aiStatus, string? detail, string? kind, bool canRetry)
+    {
+        await using var db = CreateContext();
+        var lesson = new RecorderLesson
+        {
+            Lessonid = Guid.NewGuid(), Tutorid = "tutor-app-status",
+            Status = aiStatus == RecorderAiStatus.Failed ? SessionRecordingStatus.Failed : SessionRecordingStatus.AwaitingApproval,
+            Aistatus = aiStatus,
+            Aierror = aiStatus == RecorderAiStatus.Failed ? RecorderAiErrorMessages.ForKind(kind) : null,
+            Aierrordetail = detail,
+            Createdat = TimeZoneHelper.UtcNow, Updatedat = TimeZoneHelper.UtcNow
+        };
+        db.RecorderLessons.Add(lesson);
+        await db.SaveChangesAsync();
+
+        var svc = new AppRecordingService(db, new FakeStorage(), null!, null!,
+            Options.Create(new AppReviewSettings()), NullLogger<AppRecordingService>.Instance);
+        var status = await svc.GetAsync(lesson.Lessonid, "tutor-app-status");
+
+        Assert.Equal((kind, canRetry), (status.AiErrorKind, status.CanRetry));
+        Assert.Equal(lesson.Aierror, status.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task FailurePush_NotMutedByReportReadyPushSetting()
+    {
+        await using var db = CreateContext();
+        db.RecorderTutorSettings.Add(new RecorderTutorSettings { Tutorid = "tutor-mute", Reportreadypush = false });
+        await db.SaveChangesAsync();
+
+        Assert.True(await NotificationService.IsPushMutedByTutorSettingAsync(
+            db, "tutor-mute", NotificationType.LessonReportAiFillReady));
+        Assert.False(await NotificationService.IsPushMutedByTutorSettingAsync(
+            db, "tutor-mute", NotificationType.LessonReportAiFailed));
     }
 
     // ── Gom cảnh báo ────────────────────────────────────────────────────────────
