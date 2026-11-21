@@ -34,6 +34,10 @@ public class RecorderLesson
     public string Aistatus { get; set; } = null!;
     public string? Airesult { get; set; }
     public string? Aierror { get; set; }
+
+    /// <summary>Lỗi AI thật (chỉ cho admin, không hiện cho gia sư): "gemini 403 billing: …" —
+    /// nhà cung cấp, mã HTTP, loại lỗi (<see cref="Constants.AiFailureKind"/>), lời nhắn đã cắt gọn.</summary>
+    public string? Aierrordetail { get; set; }
     public string? Geminifilename { get; set; }
     public string? Geminifileuri { get; set; }
     public DateTime? Geminifileexpiresat { get; set; }

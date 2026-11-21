@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MV.ApplicationLayer.Helpers;
 using MV.ApplicationLayer.Interfaces;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.ApplicationLayer.Services;
@@ -37,6 +38,11 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
     /// chừng này lúc gửi, nếu không yêu cầu trong batch sẽ lỗi vì file đã hết hạn.</summary>
     private static readonly TimeSpan MinGeminiFileLife = TimeSpan.FromHours(30);
 
+    private const string Provider = "gemini";
+
+    /// <summary>Cảnh báo lỗi nhà cung cấp cho lượt chạy hiện tại (null nếu chưa đăng ký).</summary>
+    private IAiFailureAlerter? _alerter;
+
     protected override async Task ExecuteAsync(CancellationToken ct)
     {
         try { await Task.Delay(TimeSpan.FromMinutes(2), ct); }
@@ -65,6 +71,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
         var settings = scope.ServiceProvider.GetRequiredService<IOptions<GoogleGeminiSettings>>().Value;
         // Topi v1 chạy bóng: chỉ xếp hàng khi Topi:ShadowEnabled (mặc định tắt).
         var topi = scope.ServiceProvider.GetService<ITopiShadowTrigger>();
+        _alerter = scope.ServiceProvider.GetService<IAiFailureAlerter>();
 
         if (!storage.Enabled || string.IsNullOrWhiteSpace(settings.ApiKey)) return;
 
@@ -93,7 +100,9 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
             try { status = await gemini.GetBatchAsync(batchName, ct); }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Không đọc được batch {Batch}, thử lại lượt sau.", batchName);
+                var failure = AiFailureClassifier.Classify(Provider, ex);
+                logger.LogWarning(ex, "Không đọc được batch {Batch}, thử lại lượt sau: {Failure}.", batchName, failure.ToStoredText());
+                await AlertAsync(failure, null);
                 continue;
             }
             if (status.State == GeminiBatchState.Running) continue;
@@ -106,7 +115,10 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
             if (status.State != GeminiBatchState.Succeeded)
             {
                 logger.LogWarning("Batch {Batch} kết thúc với trạng thái {State} ({Raw}).", batchName, status.State, status.RawState);
-                foreach (var l in lessons) RequeueOrFail(l, $"Batch chép lời {status.State}.", now);
+                var batchFailure = new AiFailure(Provider, AiFailureKind.Other, null,
+                    AiFailureClassifier.Sanitize($"batch {status.RawState ?? status.State.ToString()}"));
+                foreach (var l in lessons) RequeueOrFail(l, batchFailure, now);
+                await AlertAsync(batchFailure, lessons.FirstOrDefault()?.Lessonid);
                 await db.SaveChangesAsync(ct);
                 await gemini.DeleteBatchAsync(batchName, ct);
                 continue;
@@ -130,7 +142,12 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
                 {
                     if (!byKey.TryGetValue(KeyOf(lesson), out var item) || item.Text is null)
                     {
-                        RequeueOrFail(lesson, item?.Error ?? "Không có kết quả trong batch.", now);
+                        var itemFailure = item?.Error is { } err && !err.StartsWith("Không có nội dung", StringComparison.Ordinal)
+                            ? AiFailureClassifier.Classify(Provider, null, err)
+                            : new AiFailure(Provider, AiFailureKind.BadResponse, null,
+                                AiFailureClassifier.Sanitize(item?.Error ?? "Không có kết quả trong batch."));
+                        RequeueOrFail(lesson, itemFailure, now);
+                        await AlertAsync(itemFailure, lesson.Lessonid);
                     }
                     else
                     {
@@ -144,7 +161,7 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
                 catch (Exception ex) when (ex is not OperationCanceledException)
                 {
                     logger.LogError(ex, "Không lưu được transcript buổi {LessonId}.", lesson.Lessonid);
-                    RequeueOrFail(lesson, "Không lưu được transcript lên kho.", now);
+                    RequeueOrFail(lesson, AiFailureClassifier.Classify(Provider, ex), now);
                     await db.SaveChangesAsync(ct);
                 }
             }
@@ -155,12 +172,13 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
         }
     }
 
-    /// <summary>Lỗi lần đầu → xếp hàng lại; lỗi lần hai → failed (tránh lặp vô hạn tốn tiền).</summary>
-    private static void RequeueOrFail(RecorderLesson lesson, string error, DateTime now)
+    /// <summary>Lỗi lần đầu → xếp hàng lại; lỗi lần hai → failed (tránh lặp vô hạn tốn tiền).
+    /// transcript_error lưu nguyên nhân thật: "gemini 429 quota: …".</summary>
+    private static void RequeueOrFail(RecorderLesson lesson, AiFailure failure, DateTime now)
     {
         var firstFailure = string.IsNullOrEmpty(lesson.Transcripterror);
         lesson.Transcriptbatch = null;
-        lesson.Transcripterror = Truncate(error, 500);
+        lesson.Transcripterror = failure.ToStoredText(500);
         lesson.Transcriptstatus = firstFailure ? RecorderTranscriptStatus.Queued : RecorderTranscriptStatus.Failed;
         if (firstFailure) lesson.Transcriptqueuedat = now;
         lesson.Updatedat = now;
@@ -234,8 +252,10 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogWarning(ex, "Không chuẩn bị được audio cho buổi {LessonId}.", lesson.Lessonid);
-                RequeueOrFail(lesson, "Không chuẩn bị được audio cho Gemini.", now);
+                var failure = AiFailureClassifier.Classify(Provider, ex);
+                logger.LogWarning(ex, "Không chuẩn bị được audio cho buổi {LessonId}: {Failure}.", lesson.Lessonid, failure.ToStoredText());
+                RequeueOrFail(lesson, failure, now);
+                await AlertAsync(failure, lesson.Lessonid);
             }
         }
 
@@ -268,8 +288,11 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Lỗi tạm thời (mạng, 5xx…): để nguyên queued, lượt sau thử lại.
-                logger.LogError(ex, "Không tạo được batch chép lời cho {Count} buổi.", items.Count);
+                // Lỗi tạm thời (mạng, 5xx…): để nguyên queued, lượt sau thử lại. Không ghi vào từng buổi
+                // (transcript_error khác rỗng = đã lỗi một lần) nhưng vẫn cảnh báo: billing/quota sẽ lặp mãi.
+                var failure = AiFailureClassifier.Classify(Provider, ex);
+                logger.LogError(ex, "Không tạo được batch chép lời cho {Count} buổi: {Failure}.", items.Count, failure.ToStoredText());
+                await AlertAsync(failure, included.FirstOrDefault()?.Lessonid);
             }
         }
         await db.SaveChangesAsync(ct);
@@ -293,8 +316,10 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                logger.LogError(ex, "Chép lời trực tiếp buổi {LessonId} thất bại.", lesson.Lessonid);
-                RequeueOrFail(lesson, "Chép lời trực tiếp thất bại.", now);
+                var failure = AiFailureClassifier.Classify(Provider, ex);
+                logger.LogError(ex, "Chép lời trực tiếp buổi {LessonId} thất bại: {Failure}.", lesson.Lessonid, failure.ToStoredText());
+                RequeueOrFail(lesson, failure, now);
+                await AlertAsync(failure, lesson.Lessonid);
             }
             await db.SaveChangesAsync(ct);
             if (lesson.Transcriptstatus == RecorderTranscriptStatus.Completed)
@@ -379,5 +404,6 @@ public class RecorderTranscriptBatchJob(IServiceProvider sp, ILogger<RecorderTra
 
     private static string KeyOf(RecorderLesson lesson) => lesson.Lessonid.ToString("N");
 
-    private static string Truncate(string v, int max) => v.Length <= max ? v : v[..max];
+    private Task AlertAsync(AiFailure failure, Guid? lessonId) =>
+        _alerter?.ReportAsync(AiFailureSource.Transcript, failure, lessonId) ?? Task.CompletedTask;
 }

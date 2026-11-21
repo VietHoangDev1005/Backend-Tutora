@@ -3,6 +3,7 @@ using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MV.ApplicationLayer.Helpers;
 using MV.ApplicationLayer.Interfaces;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.DomainLayer.Configuration;
@@ -191,6 +192,7 @@ public class AppRecordingService(
         lesson.Reportmodel = null;
         lesson.Reportpromptversion = null;
         lesson.Aierror = null;
+        lesson.Aierrordetail = null;
         lesson.Geminifilename = null;
         lesson.Geminifileuri = null;
         lesson.Geminifileexpiresat = null;
@@ -273,6 +275,7 @@ public class AppRecordingService(
         lesson.Status = SessionRecordingStatus.Processing;
         lesson.Aistatus = RecorderAiStatus.Pending;
         lesson.Aierror = null;
+        lesson.Aierrordetail = null;
         lesson.Updatedat = now;
         await db.SaveChangesAsync(ct);
 
@@ -315,6 +318,7 @@ public class AppRecordingService(
             lesson.Reportmodel = null;
             lesson.Reportpromptversion = null;
             lesson.Aierror = null;
+            lesson.Aierrordetail = null;
             lesson.Audiokey = null;
             lesson.Errormessage = null;
         }
@@ -619,6 +623,10 @@ public class AppRecordingService(
         // Biên bản nằm trong bản nháp AI (Airesult), không bị báo cáo đã duyệt ghi đè — duyệt chỉ đụng
         // tới phần gửi phụ huynh. List có thể null nếu JSON ghi "keyPoints": null nên phải ?? lại.
         var minutes = draft?.SessionMinutes;
+        // Loại lỗi đọc từ tiền tố ai_error_detail ("gemini 403 billing: …"); buổi lỗi cũ chưa có detail → other.
+        var aiErrorKind = l.Aistatus == RecorderAiStatus.Failed
+            ? AiFailureClassifier.ParseStoredKind(l.Aierrordetail) ?? AiFailureKind.Other
+            : null;
         return new AppRecordingStatusResponse
         {
             RecordingId = l.Lessonid,
@@ -637,6 +645,8 @@ public class AppRecordingService(
             ZaloHomework = l.Zalohomework ?? draft?.ZaloSummary?.Homework,
             ZaloNotes = l.Zalonotes ?? draft?.ZaloSummary?.Notes,
             ErrorMessage = l.Aierror ?? l.Errormessage,
+            AiErrorKind = aiErrorKind,
+            CanRetry = RecorderAiErrorMessages.CanRetry(aiErrorKind),
             DeliveryChannel = l.Deliverychannel,
             DeliveryStatus = l.Deliverystatus,
             DeliveryError = l.Deliveryerror,

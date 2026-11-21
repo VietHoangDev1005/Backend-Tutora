@@ -83,6 +83,10 @@ public static class NotificationType
     public const string LessonVideoSummaryReady = "lesson_video_summary_ready";
     /// <summary>Gemini đã điền xong nội dung báo cáo gợi ý cho gia sư. Referenceid = classSessionId.</summary>
     public const string LessonReportAiFillReady = "lesson_report_ai_fill_ready";
+    /// <summary>AI không viết được báo cáo cho buổi ghi âm từ app. Body = câu theo loại lỗi
+    /// (<see cref="RecorderAiErrorMessages"/>). KHÔNG bị tắt bởi cài đặt report_ready_push.
+    /// Referenceid = recorder lesson_id.</summary>
+    public const string LessonReportAiFailed = "lesson_report_ai_failed";
     /// <summary>Phụ huynh (học sinh ngoài nền tảng) đã liên kết Zalo qua Mini App.
     /// Referenceid = recorder student_id.</summary>
     public const string RecorderParentLinked = "recorder_parent_linked";
@@ -116,4 +120,7 @@ public static class NotificationType
     public const string IdentityManuallyVerified = "identity_manually_verified";
     /// <summary>Admin đã từ chối CCCD gửi thủ công — người dùng cần chụp và gửi lại từ đầu.</summary>
     public const string IdentityManuallyRejected = "identity_manually_rejected";
+    /// <summary>Gửi cho Admin: job AI (báo cáo buổi học, chép lời, Topi) đang lỗi do nhà cung cấp
+    /// (hết tiền, hết quota, sai khoá…). Gom tối đa một thông báo mỗi giờ cho mỗi loại lỗi. Không có referenceid.</summary>
+    public const string AiProviderFailure = "ai_provider_failure";
 }

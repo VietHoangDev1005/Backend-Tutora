@@ -81,6 +81,13 @@ public class AppRecordingStatusResponse
 
     public string? ErrorMessage { get; set; }
 
+    /// <summary>Loại lỗi khi AI viết báo cáo thất bại (ai_status = failed): billing, quota, auth, rate_limit,
+    /// timeout, bad_response, other, internal. null khi không có lỗi AI.</summary>
+    public string? AiErrorKind { get; set; }
+
+    /// <summary>false khi lỗi phía hệ thống (billing/quota/auth — thử lại vô ích) hoặc không có lỗi.</summary>
+    public bool CanRetry { get; set; }
+
     /// <summary>
     /// Biên bản buổi học cho gia sư (thay cho xem lại transcript/audio). Null khi AI chưa xong hoặc bản
     /// nháp cũ chưa có phần này.

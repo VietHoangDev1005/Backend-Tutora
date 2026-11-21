@@ -145,6 +145,7 @@ public class AgentReadService(IAppDbContext db, IRecorderTranscriptReader transc
         detail.StudentGrade = row.Grade;
         detail.AiResult = l.Airesult;
         detail.AiError = l.Aierror;
+        detail.AiErrorDetail = l.Aierrordetail;
         detail.ReportContent = l.Reportcontent;
         detail.ReportHomework = l.Reporthomework;
         detail.ReportNotes = l.Reportnotes;

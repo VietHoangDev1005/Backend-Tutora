@@ -70,6 +70,8 @@ public class AgentLessonDetail : AgentLessonItem
     /// <summary>Bản nháp AI (JSON) trước khi gia sư sửa.</summary>
     public string? AiResult { get; set; }
     public string? AiError { get; set; }
+    /// <summary>Nguyên nhân thật khi AI lỗi: "gemini 403 billing: …" (ai_error_detail).</summary>
+    public string? AiErrorDetail { get; set; }
     public string? ReportContent { get; set; }
     public string? ReportHomework { get; set; }
     public string? ReportNotes { get; set; }
