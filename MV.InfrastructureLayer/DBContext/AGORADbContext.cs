@@ -2273,6 +2273,7 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Aistatus).HasMaxLength(20).HasColumnName("ai_status");
             entity.Property(e => e.Airesult).HasColumnType("jsonb").HasColumnName("ai_result");
             entity.Property(e => e.Aierror).HasColumnName("ai_error");
+            entity.Property(e => e.Aierrordetail).HasMaxLength(400).HasColumnName("ai_error_detail");
             entity.Property(e => e.Geminifilename).HasColumnName("gemini_file_name");
             entity.Property(e => e.Geminifileuri).HasColumnName("gemini_file_uri");
             entity.Property(e => e.Geminifileexpiresat).HasColumnType("timestamp without time zone").HasColumnName("gemini_file_expires_at");

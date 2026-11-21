@@ -3,6 +3,7 @@ using FFMpegCore;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MV.ApplicationLayer.Helpers;
 using MV.ApplicationLayer.Interfaces;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.DomainLayer.Configuration;
@@ -25,7 +26,8 @@ public class RecorderAiService(
     IGeminiVideoAnalysisService geminiService,
     INotificationService notificationService,
     IOptions<GoogleGeminiSettings> geminiSettings,
-    ILogger<RecorderAiService> logger) : IRecorderAiService
+    ILogger<RecorderAiService> logger,
+    IAiFailureAlerter? alerter = null) : IRecorderAiService
 {
     /// <summary>AAC-LC trong container MP4 — đúng thứ package `record` trên app xuất ra.</summary>
     private const string AudioMimeType = "audio/mp4";
@@ -62,6 +64,7 @@ public class RecorderAiService(
             lesson.Reportpromptversion = GeminiVideoAnalysisService.TutorReportPromptVersion;
             lesson.Aistatus = RecorderAiStatus.Completed;
             lesson.Aierror = null;
+            lesson.Aierrordetail = null;
             lesson.Status = SessionRecordingStatus.AwaitingApproval;
             lesson.Updatedat = TimeZoneHelper.UtcNow;
             await db.SaveChangesAsync();
@@ -82,9 +85,13 @@ public class RecorderAiService(
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "Job AI cho buổi {LessonId} thất bại.", lessonId);
+            // Nguyên nhân thật (vd. "gemini 403 billing: …") vào ai_error_detail cho admin; ai_error giữ câu
+            // thân thiện vì app gia sư hiện nó.
+            var failure = AiFailureClassifier.Classify("gemini", ex);
+            logger.LogError(ex, "Job AI cho buổi {LessonId} thất bại: {Failure}.", lessonId, failure.ToStoredText());
             lesson.Aistatus = RecorderAiStatus.Failed;
             lesson.Aierror = "Chưa tạo được báo cáo từ bản ghi. Bạn thử lại hoặc tự viết báo cáo.";
+            lesson.Aierrordetail = failure.ToStoredText();
             lesson.Status = SessionRecordingStatus.Failed;
             lesson.Updatedat = TimeZoneHelper.UtcNow;
             await db.SaveChangesAsync();
@@ -92,6 +99,9 @@ public class RecorderAiService(
             await NotifyAsync(lesson,
                 "Chưa tạo được báo cáo",
                 "AI chưa xử lý được bản ghi buổi học. Bản ghi vẫn được giữ, bạn có thể thử lại.");
+
+            if (alerter is not null)
+                await alerter.ReportAsync(AiFailureSource.LessonReport, failure, lesson.Lessonid);
         }
     }
 

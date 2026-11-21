@@ -73,6 +73,7 @@ builder.Services.Configure<LocalStorageSettings>(builder.Configuration.GetSectio
 builder.Services.Configure<TutorAiSettings>(builder.Configuration.GetSection(TutorAiSettings.SectionName));
 // Topi v1: Topi:ShadowEnabled và Topi:Flags:* — tắt hết nếu không cấu hình.
 builder.Services.Configure<TopiSettings>(builder.Configuration.GetSection(TopiSettings.SectionName));
+builder.Services.Configure<AiFailureAlertSettings>(builder.Configuration.GetSection(AiFailureAlertSettings.SectionName));
 // builder.Services.Configure<InternalApiSettings>(builder.Configuration.GetSection(InternalApiSettings.SectionName));
 
 builder.Services.AddKeyedSingleton<PayOSClient>(ServiceKeys.PayOS.Checkout, (sp, _) =>
@@ -439,6 +440,12 @@ builder.Services.AddScoped<IRecorderParentLinkService, RecorderParentLinkService
 builder.Services.AddScoped<IRecorderParentReportService, RecorderParentReportService>();
 builder.Services.AddScoped<IRecorderAiService, RecorderAiService>();
 builder.Services.AddScoped<ITopiShadowJob, TopiShadowJob>();
+// Cảnh báo lỗi nhà cung cấp AI (billing/quota/auth…) cho Admin — singleton vì giữ trạng thái gom theo giờ.
+builder.Services.AddSingleton<IAiFailureAlerter>(sp => new AiFailureAlerter(
+    sp.GetRequiredService<IServiceScopeFactory>(),
+    sp.GetRequiredService<IOptions<AiFailureAlertSettings>>(),
+    sp.GetRequiredService<ILogger<AiFailureAlerter>>(),
+    TimeProvider.System));
 builder.Services.AddScoped<ITopiShadowTrigger, TopiShadowTrigger>();
 builder.Services.AddScoped<ITopiReadService, TopiReadService>();
 builder.Services.AddScoped<ITopiSkillReviewService, TopiSkillReviewService>();

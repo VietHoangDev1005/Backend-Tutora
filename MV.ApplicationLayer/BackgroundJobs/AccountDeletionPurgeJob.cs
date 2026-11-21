@@ -141,6 +141,7 @@ public class AccountDeletionPurgeJob(IServiceProvider sp, ILogger<AccountDeletio
             lesson.Consentsnapshot = null;
             lesson.Airesult = null;
             lesson.Aierror = null;
+            lesson.Aierrordetail = null;
             lesson.Geminifilename = null;
             lesson.Geminifileuri = null;
             lesson.Geminifileexpiresat = null;

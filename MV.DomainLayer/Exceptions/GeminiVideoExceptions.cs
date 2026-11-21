@@ -18,9 +18,14 @@ namespace MV.DomainLayer.Exceptions
     {
         public int StatusCode { get; }
 
-        public GeminiApiException(int statusCode, string message) : base(message)
+        /// <summary>Lời nhắn lỗi Google trả về (error.message trong body) — để chẩn đoán/cảnh báo nội bộ,
+        /// không hiện cho người dùng. <see cref="Exception.Message"/> vẫn là câu thân thiện.</summary>
+        public string? ProviderMessage { get; }
+
+        public GeminiApiException(int statusCode, string message, string? providerMessage = null) : base(message)
         {
             StatusCode = statusCode;
+            ProviderMessage = providerMessage;
         }
     }
 

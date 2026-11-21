@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MV.ApplicationLayer.BackgroundJobs;
+using MV.ApplicationLayer.Helpers;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.ApplicationLayer.Services;
 using MV.DomainLayer.Configuration;
@@ -162,13 +163,48 @@ public class TopiShadowJobTests
         var failing = new FakeTopiClient(TopiRunResult.Fail("HTTP 502: bad gateway"));
         Assert.Equal(TopiShadowOutcome.Failed, await Job(db, failing).RunCoreAsync(lesson.Lessonid, default));
         var run = Assert.Single(db.RecorderTopiRuns);
-        Assert.Equal((TopiRunStatus.Failed, "HTTP 502: bad gateway"), (run.Status, run.Error));
+        Assert.Equal((TopiRunStatus.Failed, "topi 502 other: bad gateway"), (run.Status, run.Error));
         Assert.Empty(db.RecorderPupilSkillEvents);
 
         Assert.Equal(TopiShadowOutcome.Stored, await Job(db, new FakeTopiClient(Ok())).RunCoreAsync(lesson.Lessonid, default));
         run = Assert.Single(db.RecorderTopiRuns);
         Assert.Equal(TopiRunStatus.Ok, run.Status);
         Assert.Null(run.Error);
+    }
+
+    [Fact]
+    public async Task Run_OpenAiCreditExhausted_StoresQuotaKindAndAlerts()
+    {
+        await using var db = CreateContext();
+        var (lesson, _) = Seed(db);
+        await db.SaveChangesAsync();
+
+        const string body = "{\"detail\":\"OpenAI error: Error code: 429 - {'error': {'message': 'Your credit balance is too low', 'code': 'credit_balance_exhausted'}}\"}";
+        var alerter = new RecordingAlerter();
+        var failing = new FakeTopiClient(TopiRunResult.Fail($"HTTP 429: {body}"));
+
+        Assert.Equal(TopiShadowOutcome.Failed, await Job(db, failing, alerter: alerter).RunCoreAsync(lesson.Lessonid, default));
+
+        var run = Assert.Single(db.RecorderTopiRuns);
+        Assert.StartsWith("topi 429 quota: OpenAI error", run.Error);
+        var (source, failure, lessonId) = Assert.Single(alerter.Reports);
+        Assert.Equal((AiFailureSource.Topi, AiFailureKind.Quota, 429, lesson.Lessonid),
+            (source, failure.Kind, failure.Status, lessonId));
+    }
+
+    [Fact]
+    public async Task Run_Validation422_DoesNotStoreBodyThatMayEchoTranscript()
+    {
+        await using var db = CreateContext();
+        var (lesson, _) = Seed(db);
+        await db.SaveChangesAsync();
+
+        var failing = new FakeTopiClient(TopiRunResult.Fail("HTTP 422: {\"detail\":[{\"input\":\"Con giải phương trình x+2=5\"}]}"));
+        await Job(db, failing).RunCoreAsync(lesson.Lessonid, default);
+
+        var run = Assert.Single(db.RecorderTopiRuns);
+        Assert.StartsWith("topi 422 other:", run.Error);
+        Assert.DoesNotContain("phương trình", run.Error);
     }
 
     [Fact]
@@ -396,7 +432,8 @@ public class TopiShadowJobTests
         new(JsonSerializer.Deserialize<TopiRunResponse>(OkResponse), OkResponse, null);
 
     private static TopiShadowJob Job(
-        AgoraDbContext db, ITutorAiClient ai, TopiSettings? settings = null, FakeStorage? storage = null)
+        AgoraDbContext db, ITutorAiClient ai, TopiSettings? settings = null, FakeStorage? storage = null,
+        IAiFailureAlerter? alerter = null)
     {
         if (storage is null)
         {
@@ -404,7 +441,7 @@ public class TopiShadowJobTests
             storage.Transcripts[TranscriptKey] = TranscriptJson;
         }
         return new TopiShadowJob(db, storage, ai, Options.Create(settings ?? new TopiSettings { ShadowEnabled = true }),
-            NullLogger<TopiShadowJob>.Instance);
+            NullLogger<TopiShadowJob>.Instance, alerter);
     }
 
     private static TopiShadowTrigger Trigger(IBackgroundJobClient jobs, bool enabled) =>

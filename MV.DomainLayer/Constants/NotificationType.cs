@@ -116,4 +116,7 @@ public static class NotificationType
     public const string IdentityManuallyVerified = "identity_manually_verified";
     /// <summary>Admin đã từ chối CCCD gửi thủ công — người dùng cần chụp và gửi lại từ đầu.</summary>
     public const string IdentityManuallyRejected = "identity_manually_rejected";
+    /// <summary>Gửi cho Admin: job AI (báo cáo buổi học, chép lời, Topi) đang lỗi do nhà cung cấp
+    /// (hết tiền, hết quota, sai khoá…). Gom tối đa một thông báo mỗi giờ cho mỗi loại lỗi. Không có referenceid.</summary>
+    public const string AiProviderFailure = "ai_provider_failure";
 }

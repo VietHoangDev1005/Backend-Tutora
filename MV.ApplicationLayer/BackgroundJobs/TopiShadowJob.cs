@@ -5,6 +5,7 @@ using Hangfire;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using MV.ApplicationLayer.Helpers;
 using MV.ApplicationLayer.Interfaces;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.ApplicationLayer.Services;
@@ -38,7 +39,8 @@ public class TopiShadowJob(
     IAppRecordingStorage storage,
     ITutorAiClient ai,
     IOptions<TopiSettings> options,
-    ILogger<TopiShadowJob> logger) : ITopiShadowJob
+    ILogger<TopiShadowJob> logger,
+    IAiFailureAlerter? alerter = null) : ITopiShadowJob
 {
     private static readonly JsonSerializerOptions EvidenceJson = new()
     {
@@ -98,7 +100,13 @@ public class TopiShadowJob(
         var result = await ai.RunTopiAsync(request, ct);
         if (!result.Ok)
         {
-            await SaveRunAsync(lessonId, version, TopiRunStatus.Failed, requestHash, result.RawJson, result.Error, ct);
+            // topi_run.error lưu nguyên nhân đã phân loại ("topi 429 quota: …"), không lưu body thô
+            // (body 422 của FastAPI lặp lại input — có thể chứa lời transcript).
+            var failure = AiFailureClassifier.ClassifyTopiError(result.Error);
+            logger.LogWarning("Topi buổi {LessonId} lỗi: {Failure}.", lessonId, failure.ToStoredText());
+            await SaveRunAsync(lessonId, version, TopiRunStatus.Failed, requestHash, result.RawJson, failure.ToStoredText(), ct);
+            if (alerter is not null)
+                await alerter.ReportAsync(AiFailureSource.Topi, failure, lessonId, ct);
             return TopiShadowOutcome.Failed;
         }
 

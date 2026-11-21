@@ -191,6 +191,7 @@ public class AppRecordingService(
         lesson.Reportmodel = null;
         lesson.Reportpromptversion = null;
         lesson.Aierror = null;
+        lesson.Aierrordetail = null;
         lesson.Geminifilename = null;
         lesson.Geminifileuri = null;
         lesson.Geminifileexpiresat = null;
@@ -273,6 +274,7 @@ public class AppRecordingService(
         lesson.Status = SessionRecordingStatus.Processing;
         lesson.Aistatus = RecorderAiStatus.Pending;
         lesson.Aierror = null;
+        lesson.Aierrordetail = null;
         lesson.Updatedat = now;
         await db.SaveChangesAsync(ct);
 
@@ -315,6 +317,7 @@ public class AppRecordingService(
             lesson.Reportmodel = null;
             lesson.Reportpromptversion = null;
             lesson.Aierror = null;
+            lesson.Aierrordetail = null;
             lesson.Audiokey = null;
             lesson.Errormessage = null;
         }

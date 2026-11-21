@@ -71,7 +71,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
         {
             var body = await startResponse.Content.ReadAsStringAsync(ct);
             _logger.LogError("Gemini upload-start lỗi: {StatusCode} - {Body}", startResponse.StatusCode, body);
-            throw new GeminiApiException((int)startResponse.StatusCode, "Không thể bắt đầu upload video lên Gemini.");
+            throw new GeminiApiException((int)startResponse.StatusCode, "Không thể bắt đầu upload video lên Gemini.",
+                AiFailureClassifier.ExtractProviderMessage(body));
         }
 
         if (!startResponse.Headers.TryGetValues("X-Goog-Upload-URL", out var uploadUrls))
@@ -91,7 +92,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
         if (!uploadResponse.IsSuccessStatusCode)
         {
             _logger.LogError("Gemini upload video lỗi: {StatusCode} - {Body}", uploadResponse.StatusCode, uploadResponseBody);
-            throw new GeminiApiException((int)uploadResponse.StatusCode, "Upload video lên Gemini thất bại.");
+            throw new GeminiApiException((int)uploadResponse.StatusCode, "Upload video lên Gemini thất bại.",
+                AiFailureClassifier.ExtractProviderMessage(uploadResponseBody));
         }
 
         var parsed = JsonSerializer.Deserialize<GeminiFileEnvelope>(uploadResponseBody, CamelCaseOptions);
@@ -117,7 +119,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogError("Gemini kiểm tra trạng thái file lỗi: {StatusCode} - {Body}", response.StatusCode, body);
-                throw new GeminiApiException((int)response.StatusCode, "Không kiểm tra được trạng thái xử lý video trên Gemini.");
+                throw new GeminiApiException((int)response.StatusCode, "Không kiểm tra được trạng thái xử lý video trên Gemini.",
+                    AiFailureClassifier.ExtractProviderMessage(body));
             }
 
             var file = JsonSerializer.Deserialize<GeminiFile>(body, CamelCaseOptions);
@@ -732,7 +735,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
                 }
 
                 _logger.LogError("Gemini generateContent lỗi: {StatusCode} - {Body}", response.StatusCode, body);
-                throw new GeminiApiException((int)response.StatusCode, "Gemini không thể xử lý yêu cầu này.");
+                throw new GeminiApiException((int)response.StatusCode, "Gemini không thể xử lý yêu cầu này.",
+                    AiFailureClassifier.ExtractProviderMessage(body));
             }
         }
     }
@@ -781,7 +785,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogError("Gemini batchGenerateContent lỗi: {StatusCode} - {Body}", response.StatusCode, responseBody);
-            throw new GeminiApiException((int)response.StatusCode, "Gemini không tạo được batch chép lời.");
+            throw new GeminiApiException((int)response.StatusCode, "Gemini không tạo được batch chép lời.",
+                AiFailureClassifier.ExtractProviderMessage(responseBody));
         }
 
         using var doc = JsonDocument.Parse(responseBody);
@@ -802,7 +807,8 @@ public class GeminiVideoAnalysisService : IGeminiVideoAnalysisService
         if (!response.IsSuccessStatusCode)
         {
             _logger.LogWarning("Gemini get batch {Batch} lỗi: {StatusCode} - {Body}", batchName, response.StatusCode, body);
-            throw new GeminiApiException((int)response.StatusCode, "Không lấy được trạng thái batch.");
+            throw new GeminiApiException((int)response.StatusCode, "Không lấy được trạng thái batch.",
+                AiFailureClassifier.ExtractProviderMessage(body));
         }
 
         using var doc = JsonDocument.Parse(body);
