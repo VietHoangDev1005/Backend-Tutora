@@ -22,7 +22,7 @@ namespace MV.PresentationLayer.Controllers;
 [ApiController]
 [Route("api/recording/app")]
 [Authorize(Roles = UserRole.Tutor)]
-public class AppRecordingController(IAppRecordingService service, ITopiReadService topi, IRecorderInsightService insights) : ControllerBase
+public class AppRecordingController(IAppRecordingService service, ITopiReadService topi, IRecorderInsightService insights, ITopiSkillReviewService skillReview) : ControllerBase
 {
     private string UserId => User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
 
@@ -126,6 +126,24 @@ public class AppRecordingController(IAppRecordingService service, ITopiReadServi
     public async Task<IActionResult> GetPupilSkills(Guid studentId, CancellationToken ct) =>
         Ok(APIResponse<TopiPupilSkillsResponse>.Success(
             await topi.GetPupilSkillsAsync(studentId, UserId, ct), "Lấy kỹ năng của học sinh thành công."));
+
+    /// <summary>GET /api/recording/app/{lessonId}/topi/skill-review — thay đổi kỹ năng của buổi để gia sư xem lại (cờ skills).</summary>
+    [HttpGet("{lessonId:guid}/topi/skill-review")]
+    public async Task<IActionResult> ListSkillReview(Guid lessonId, CancellationToken ct) =>
+        Ok(APIResponse<List<TopiSkillReviewItem>>.Success(
+            topi.GetFlags().Skills ? await skillReview.ListForLessonAsync(lessonId, UserId, ct) : [],
+            "Lấy kỹ năng cần xem lại thành công."));
+
+    /// <summary>POST /api/recording/app/topi/skill-review/{eventId} — Đúng / Không đúng (lý do, kỹ năng đúng) / Đổi lại.</summary>
+    [HttpPost("topi/skill-review/{eventId:guid}")]
+    public async Task<IActionResult> ReviewSkill(Guid eventId, [FromBody] TopiSkillReviewRequest body, CancellationToken ct) =>
+        Ok(APIResponse<List<TopiSkillReviewItem>>.Success(
+            await skillReview.ReviewAsync(eventId, UserId, body, ct), "Đã lưu."));
+
+    /// <summary>GET /api/recording/app/topi/skill-nodes?grade=8 — kỹ năng lớp này và hai lớp dưới, để sửa khi Topi gán nhầm.</summary>
+    [HttpGet("topi/skill-nodes")]
+    public async Task<IActionResult> ListSkillNodes([FromQuery] int grade, CancellationToken ct) =>
+        Ok(APIResponse<List<TopiSkillNodeItem>>.Success(await skillReview.ListNodesAsync(grade, ct), "Lấy bản đồ kỹ năng thành công."));
 
     /// <summary>
     /// GET /api/recording/app/{lessonId}/topi — đầu ra Topi của buổi, chỉ các đầu ra có cờ bật,

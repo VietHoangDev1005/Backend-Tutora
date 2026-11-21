@@ -306,13 +306,17 @@ public class TopiShadowJobTests
         var earlier = AddLesson(db, student.Studentid, new DateTime(2026, 11, 2, 11, 0, 0));
         db.RecorderPupilSkillEvents.AddRange(
             new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N8.01",
-                Lessonid = earlier.Lessonid, Tolevel = SkillLevel.Improving, Status = SkillEventStatus.Proposed,
+                Lessonid = earlier.Lessonid, Tolevel = SkillLevel.Improving, Status = SkillEventStatus.Confirmed,
                 Createdat = TimeZoneHelper.UtcNow },
             new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N8.01",
                 Lessonid = lesson.Lessonid, Fromlevel = SkillLevel.Improving, Tolevel = SkillLevel.Standard,
-                Status = SkillEventStatus.Proposed, Star = true, Createdat = TimeZoneHelper.UtcNow },
+                Status = SkillEventStatus.Confirmed, Star = true, Createdat = TimeZoneHelper.UtcNow },
             new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N7.03",
-                Lessonid = lesson.Lessonid, Tolevel = SkillLevel.ToDo, Status = SkillEventStatus.Proposed,
+                Lessonid = lesson.Lessonid, Tolevel = SkillLevel.ToDo, Status = SkillEventStatus.Confirmed,
+                Createdat = TimeZoneHelper.UtcNow },
+            // Chưa xác nhận: không hiện trên hồ sơ.
+            new RecorderPupilSkillEvent { Id = Guid.NewGuid(), Studentid = student.Studentid, Nodeid = "N8.02",
+                Lessonid = lesson.Lessonid, Tolevel = SkillLevel.Improving, Status = SkillEventStatus.Proposed,
                 Createdat = TimeZoneHelper.UtcNow });
         await db.SaveChangesAsync();
 
@@ -328,6 +332,7 @@ public class TopiShadowJobTests
         var todo = Assert.Single(r.Skills, s => s.Node == "N7.03");
         Assert.Equal(SkillLevel.ToDo, todo.Level);
         Assert.Null(todo.ReviewFrom);
+        Assert.DoesNotContain(r.Skills, s => s.Node == "N8.02");
 
         await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
             Read(db, new TopiFlags { Skills = true }).GetPupilSkillsAsync(student.Studentid, "tutor-other"));

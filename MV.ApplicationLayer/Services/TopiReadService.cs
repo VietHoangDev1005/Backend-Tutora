@@ -138,7 +138,8 @@ public class TopiReadService(IAppDbContext db, IOptions<TopiSettings> options) :
         var events = (await (
                 from e in db.RecorderPupilSkillEvents.AsNoTracking()
                 join l in lessons on e.Lessonid equals l.Lessonid
-                where e.Studentid == studentId
+                // Chỉ thay đổi gia sư đã xác nhận (kể cả bản gia sư sửa) mới là mức của học sinh.
+                where e.Studentid == studentId && e.Status == SkillEventStatus.Confirmed
                 select new { e.Nodeid, e.Tolevel, e.Status, l.At, e.Createdat })
             .ToListAsync(ct))
             .Select(e => new TopiSkillStateBuilder.PriorEvent(

@@ -22,5 +22,11 @@ public class RecorderPupilSkillEvent
     public string Status { get; set; } = null!;
     public string? Confirmedby { get; set; }
     public DateTime? Confirmedat { get; set; }
+
+    /// <summary>Lý do gia sư bác đề xuất (review_reason), vd. "Sai kỹ năng".</summary>
+    public string? Reviewreason { get; set; }
+
+    /// <summary>Nút gia sư chọn thay khi Topi gán nhầm kỹ năng (corrected_node).</summary>
+    public string? Correctednode { get; set; }
     public DateTime Createdat { get; set; }
 }

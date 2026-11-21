@@ -2245,6 +2245,8 @@ public partial class AgoraDbContext : DbContext, IAppDbContext
             entity.Property(e => e.Status).HasMaxLength(20).HasColumnName("status");
             entity.Property(e => e.Confirmedby).HasMaxLength(50).HasColumnName("confirmed_by");
             entity.Property(e => e.Confirmedat).HasColumnType("timestamp without time zone").HasColumnName("confirmed_at");
+            entity.Property(e => e.Reviewreason).HasMaxLength(60).HasColumnName("review_reason");
+            entity.Property(e => e.Correctednode).HasMaxLength(10).HasColumnName("corrected_node");
             entity.Property(e => e.Createdat).HasColumnType("timestamp without time zone").HasColumnName("created_at");
         });
 
