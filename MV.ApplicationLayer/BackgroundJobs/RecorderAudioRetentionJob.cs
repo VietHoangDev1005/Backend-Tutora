@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -5,16 +6,17 @@ using Microsoft.Extensions.Logging;
 using MV.ApplicationLayer.Interfaces;
 using MV.ApplicationLayer.ServiceInterfaces;
 using MV.DomainLayer.Constants;
+using MV.DomainLayer.Entities;
 using MV.DomainLayer.Helpers;
 
 namespace MV.ApplicationLayer.BackgroundJobs;
 
 /// <summary>
 /// Xoá file âm thanh của buổi ghi âm từ app (các đoạn part-*.m4a + merged.m4a). Báo cáo và
-/// transcript vẫn giữ. Một buổi bị xoá file khi:
-///   * AI đã viết xong báo cáo VÀ transcript đã lưu lên kho — file không còn dùng vào việc gì, hoặc
-///   * quá <see cref="RecorderRetention.AudioDays"/> ngày (buổi AI lỗi / chép lời lỗi / bị huỷ:
-///     giữ file trong thời gian đó để còn thử lại).
+/// transcript vẫn giữ. Một buổi chỉ bị xoá file khi đã kết thúc quá
+/// <see cref="RecorderRetention.AudioDays"/> ngày — kể cả buổi đã có báo cáo AI và transcript.
+/// Giữ audio đủ 90 ngày để đối chiếu chất lượng transcript với audio và chép lời lại khi cần
+/// (quyết định 2026-11-23, transcript de-identified and kept; họp 2026-11-26).
 ///
 /// Supabase Storage không có lifecycle rule như S3 nên phải tự dọn. Chạy mỗi giờ,
 /// mỗi lượt tối đa 200 buổi để không giữ kết nối DB quá lâu.
@@ -53,12 +55,7 @@ public class RecorderAudioRetentionJob(IServiceProvider sp, ILogger<RecorderAudi
 
         var cutoff = TimeZoneHelper.UtcNow.AddDays(-RecorderRetention.AudioDays);
         var expired = await db.RecorderLessons
-            .Where(l => l.Audiodeletedat == null
-                && l.Storagekey != null
-                && ((l.Endedat != null && l.Endedat < cutoff)
-                    || (l.Aistatus == RecorderAiStatus.Completed
-                        && l.Transcriptstatus == RecorderTranscriptStatus.Completed
-                        && l.Transcriptkey != null)))
+            .Where(DueForDeletion(cutoff))
             .OrderBy(l => l.Endedat)
             .Take(BatchSize)
             .ToListAsync(ct);
@@ -83,4 +80,12 @@ public class RecorderAudioRetentionJob(IServiceProvider sp, ILogger<RecorderAudi
             }
         }
     }
+
+    /// <summary>Buổi còn file âm thanh và đã kết thúc trước <paramref name="cutoff"/>.
+    /// Trạng thái AI / chép lời không ảnh hưởng: audio luôn được giữ đủ hạn.</summary>
+    public static Expression<Func<RecorderLesson, bool>> DueForDeletion(DateTime cutoff) =>
+        l => l.Audiodeletedat == null
+            && l.Storagekey != null
+            && l.Endedat != null
+            && l.Endedat < cutoff;
 }
