@@ -31,13 +31,12 @@ public static class RecorderDeliveryChannel
 }
 
 /// <summary>
-/// Hạn lưu trữ TỐI ĐA của file âm thanh gốc — buổi đã có báo cáo AI + transcript bị xoá file ngay
-/// (RecorderAudioRetentionJob), hạn này chỉ còn áp cho buổi lỗi / bị huỷ: 90 ngày, đủ để chạy lại AI hoặc chép lời
-/// (quyết định 2026-10-21: không giữ audio để đối chiếu — khiếu nại dựa trên transcript và báo cáo đã duyệt).
-/// Transcript giữ theo GoogleGemini:TranscriptRetentionDays (90).
+/// Hạn lưu trữ file âm thanh gốc: mọi buổi giữ audio đủ 90 ngày sau khi kết thúc, rồi
+/// RecorderAudioRetentionJob xoá — để đối chiếu transcript với audio, chép lời lại và chạy lại AI
+/// (quyết định 2026-11-23: audio giữ tối đa 90 ngày; họp 2026-11-26: không xoá sớm hơn).
+/// Trước 2026-11-26, buổi đã có báo cáo AI + transcript bị xoá file ngay.
 ///
-/// Cập nhật 2026-11-09: job xoá audio vẫn chạy như trước (Khanh). Tắt bằng cấu hình
-/// <see cref="AudioDeletionEnabledKey"/> = false; mặc định bật.
+/// Tắt hẳn job xoá bằng cấu hình <see cref="AudioDeletionEnabledKey"/> = false; mặc định bật.
 /// </summary>
 public static class RecorderRetention
 {

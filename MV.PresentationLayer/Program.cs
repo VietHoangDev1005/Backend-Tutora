@@ -624,7 +624,7 @@ builder.Services.AddScoped<ITutorSuggestionService, TutorSuggestionService>();
 // Background job
 //builder.Services.AddHostedService<EmailConsumerService>();
 builder.Services.AddHostedService<PaymentTimeoutJob>();
-// Xoá audio vẫn BẬT như trước (Khanh, 2026-11-09). Tắt bằng Recorder:AudioDeletionEnabled=false.
+// Xoá audio sau 90 ngày (RecorderRetention.AudioDays). Tắt bằng Recorder:AudioDeletionEnabled=false.
 if (builder.Configuration.GetValue(RecorderRetention.AudioDeletionEnabledKey, true))
     builder.Services.AddHostedService<RecorderAudioRetentionJob>();
 builder.Services.AddHostedService<RecorderReportDeliveryJob>();
