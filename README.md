@@ -1,6 +1,6 @@
 # Tutora (Toptutor) – Platform Backend
 
-![CI](https://github.com/<your-github-username>/Tutora-Backend/actions/workflows/ci.yml/badge.svg)
+![CI](https://github.com/VietHoangDev1005/Backend-Tutora/actions/workflows/ci.yml/badge.svg)
 
 Backend API for **Tutora / Toptutor**, a K-12 online tutoring platform that connects parents and students with verified tutors. It covers the whole lesson lifecycle: finding a tutor, booking and paying, joining a live video lesson, recording it, AI-generated lesson summaries, disputes, and payouts.
 
